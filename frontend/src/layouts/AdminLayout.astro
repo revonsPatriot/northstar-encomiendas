@@ -1,0 +1,9 @@
+---
+import BranchLayout from './BranchLayout.astro';
+
+const { title = 'Panel operativo' } = Astro.props;
+---
+
+<BranchLayout title={title}>
+  <slot />
+</BranchLayout>

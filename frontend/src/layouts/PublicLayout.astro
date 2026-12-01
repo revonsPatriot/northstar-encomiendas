@@ -1,163 +1,221 @@
 ---
 import '../styles/global.css';
+import Brand from '../components/ui/Brand.astro';
+import PageLoader from '../components/ui/PageLoader.astro';
 
-const { title = 'NORTHSTAR · Red Logística de Alto Rendimiento' } = Astro.props;
+const { title = 'NORTHSTAR · Encomiendas Bolivia' } = Astro.props;
 const currentPath = Astro.url.pathname;
+
+const primaryMenu = [
+  { href: '/', label: 'Inicio' },
+  { href: '/rastreo', label: 'Rastrear guía' },
+  { href: '/#mapa', label: 'Cotizar envío' },
+  { href: '/rutas', label: 'Rutas y tarifas' },
+  { href: '/servicios', label: 'Servicios' },
+  { href: '/rutas#oficinas', label: 'Sucursales' },
+  { href: '/login', label: 'Iniciar sesión' },
+  { href: '/registro', label: 'Activar cuenta' },
+  { href: '/panel', label: 'Panel operativo' },
+];
+
+const secondaryMenu = [
+  { href: '/rutas#oficinas', label: 'Cochabamba · Sede Central' },
+  { href: '/rutas#oficinas', label: 'Santa Cruz de la Sierra' },
+  { href: '/rutas#oficinas', label: 'La Paz · Sede de Gobierno' },
+  { href: '/rutas#oficinas', label: 'El Alto · Nodo Logístico' },
+  { href: '/rutas#oficinas', label: 'Oruro · Corredor Altiplano' },
+  { href: '/servicios', label: 'Entrega verificada con C.I.' },
+];
 ---
 
 <!doctype html>
-<html lang="es" data-theme="dark">
+<html lang="es" data-theme="light">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#050811" />
+    <meta name="theme-color" content="#f5f6f8" />
+    <link rel="icon" href="/favicon.ico" sizes="any" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.json" />
     <title>{title}</title>
     <script is:inline>
       (function () {
         document.documentElement.classList.add('js');
         try {
           var saved = localStorage.getItem('northstar_theme');
-          var theme = saved === 'light' || saved === 'dark' ? saved : 'dark';
+          var theme = saved === 'light' || saved === 'dark' ? saved : 'light';
           document.documentElement.setAttribute('data-theme', theme);
+          var meta = document.querySelector('meta[name="theme-color"]');
+          if (meta) meta.setAttribute('content', theme === 'light' ? '#f5f6f8' : '#090b10');
+          var scale = localStorage.getItem('northstar_text_scale');
+          if (scale === 'sm' || scale === 'md' || scale === 'lg') {
+            document.documentElement.setAttribute('data-text-scale', scale);
+          }
+          if (localStorage.getItem('northstar_motion') === 'off') {
+            document.documentElement.setAttribute('data-motion', 'off');
+          }
         } catch (e) {
-          document.documentElement.setAttribute('data-theme', 'dark');
+          document.documentElement.setAttribute('data-theme', 'light');
         }
       })();
     </script>
   </head>
   <body class="min-h-screen flex flex-col">
-    <!-- Top Bar: ☰ MENÚ a la izquierda, Escudo al centro, Acciones a la derecha -->
-    <header class="sticky top-0 z-50 border-b border-white/10 bg-[#0b101e]/95 backdrop-blur-md">
-      <div class="ns-container grid grid-cols-3 items-center py-4">
-        <div class="flex items-center gap-6">
+    <PageLoader />
+
+    <!-- Encabezado arquitectónico limpio estilo Lamborghini -->
+    <header class="sticky top-0 z-50 border-b border-[var(--ns-border)] bg-[var(--ns-header)] backdrop-blur-xl">
+      <div class="ns-container grid h-[68px] grid-cols-3 items-center gap-3">
+        <!-- Izquierda: Menú desplegable minimalista -->
+        <div class="flex items-center justify-start">
           <button
             type="button"
             id="lambo-menu-toggle"
             aria-expanded="false"
-            class="btn-tactile inline-flex items-center gap-3 text-xs font-extrabold uppercase tracking-[0.22em] text-white hover:text-[#0077ff]"
+            aria-controls="lambo-full-menu"
+            class="btn-tactile inline-flex items-center gap-2.5 rounded-lg px-2 py-2 text-xs font-bold uppercase tracking-[0.18em] text-[var(--ns-text)] transition hover:text-[var(--ns-primary)]"
           >
-            <svg id="menu-icon-open" class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <path d="M3 7h18M3 12h14M3 17h18" />
+            <svg id="lambo-icon-open" class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9">
+              <path stroke-linecap="round" d="M3 7h18M3 12h14M3 17h18" />
             </svg>
-            <svg id="menu-icon-close" class="hidden h-5 w-5 text-[#0077ff]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <path d="M18 6L6 18M6 6l12 12" />
+            <svg id="lambo-icon-close" class="hidden h-5 w-5 text-[var(--ns-primary)]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" d="M18 6L6 18M6 6l12 12" />
             </svg>
-            <span id="menu-label">MENÚ</span>
+            <span id="lambo-menu-label" class="hidden sm:inline">Menú</span>
           </button>
-
-          <nav class="hidden items-center gap-6 text-xs font-bold uppercase tracking-[0.18em] text-slate-400 xl:flex">
-            <a href="/" class:list={['transition hover:text-[#0077ff]', currentPath === '/' ? 'text-[#0077ff]' : '']}>Inicio y Mapa</a>
-            <a href="/rutas" class:list={['transition hover:text-[#0077ff]', currentPath.startsWith('/rutas') ? 'text-[#0077ff]' : '']}>Rutas y Cotizador</a>
-            <a href="/servicios" class:list={['transition hover:text-[#0077ff]', currentPath.startsWith('/servicios') ? 'text-[#0077ff]' : '']}>Servicios</a>
-          </nav>
         </div>
 
-        <div class="flex justify-center">
-          <a href="/" class="brand-mark">
-            <span class="brand-emblem">N</span>
-            <span class="hidden sm:inline">NORTHSTAR</span>
+        <!-- Centro: Emblema NORTHSTAR centrado -->
+        <div class="flex items-center justify-center">
+          <Brand subtitle={true} class="public-brand-full" />
+          <Brand iconOnly={true} subtitle={false} class="public-brand-compact" />
+        </div>
+
+        <!-- Derecha: Rastrear + Tema + Acceso limpio -->
+        <div class="flex items-center justify-end gap-1.5 sm:gap-2.5">
+          <a
+            href="/rastreo"
+            aria-label="Rastrear encomienda"
+            title="Rastrear guía"
+            class="flex h-9 w-9 items-center justify-center rounded-full border border-transparent text-[var(--ns-text)] transition hover:border-[var(--ns-border)] hover:bg-[var(--ns-surface-alt)] hover:text-[var(--ns-primary)]"
+          >
+            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="11" cy="11" r="7" />
+              <path stroke-linecap="round" d="M20 20l-3.5-3.5" />
+            </svg>
           </a>
-        </div>
 
-        <div class="flex items-center justify-end gap-3">
           <button
             type="button"
-            id="theme-toggle"
-            aria-label="Cambiar modo claro u oscuro"
-            class="hex-btn"
-            title="Cambiar tema Light / Dark"
+            id="public-theme-toggle"
+            aria-label="Cambiar entre modo claro y modo oscuro"
+            title="Cambiar tema Claro / Oscuro"
+            class="flex h-9 w-9 items-center justify-center rounded-full border border-transparent text-[var(--ns-text)] transition hover:border-[var(--ns-border)] hover:bg-[var(--ns-surface-alt)] hover:text-[var(--ns-primary)]"
           >
-            <svg id="theme-icon-sun" class="hidden h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <svg id="public-theme-sun" class="hidden h-4 w-4 text-amber-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <circle cx="12" cy="12" r="4" />
               <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
             </svg>
-            <svg id="theme-icon-moon" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <svg id="public-theme-moon" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
             </svg>
           </button>
 
           <a
-            href="/registro"
-            id="nav-register-cta"
+            href="/login"
+            id="nav-auth-cta"
             class:list={[
-              'ns-btn-outline hidden sm:inline-flex',
-              currentPath.startsWith('/registro') ? 'border-[#0077ff] text-[#0077ff]' : '',
+              'ns-btn-outline h-9 px-3.5 text-xs',
+              currentPath.startsWith('/login') ? 'border-[var(--ns-primary)] text-[var(--ns-primary)]' : '',
             ]}
           >
-            Registro
+            <span class="hidden sm:inline">Acceder</span>
+            <span class="sm:hidden">Entrar</span>
           </a>
 
           <a
-            href="/login"
-            id="nav-auth-cta"
-            class="ns-btn-primary"
+            href="/registro"
+            id="nav-register-cta"
+            aria-label="Crear cuenta"
+            class="ns-btn-primary hidden h-9 px-3.5 text-xs md:inline-flex"
           >
-            <span>Acceso</span>
-            <span>→</span>
+            <span>Crear cuenta</span>
           </a>
         </div>
       </div>
     </header>
 
-    <!-- Slidebar / Full-Screen Overlay Menu -->
-    <div
-      id="lambo-slide-menu"
-      class="fixed inset-x-0 top-[69px] bottom-0 z-50 hidden overflow-y-auto bg-[#0b101e]/95 backdrop-blur-xl"
-    >
-      <div class="ns-container flex min-h-full flex-col justify-between py-12">
-        <div class="grid gap-x-12 gap-y-3 md:grid-cols-3">
-          <a href="/" class="lambo-menu-link">
-            <span>RASTREO Y MAPA EN VIVO</span>
-            <span class="text-[#0077ff]">›</span>
-          </a>
-          <a href="/rutas" class="lambo-menu-link">
-            <span>MAPA DE RUTAS Y TARIFAS</span>
-            <span class="text-[#0077ff]">›</span>
-          </a>
-          <a href="/servicios" class="lambo-menu-link">
-            <span>SERVICIOS CORPORATIVOS</span>
-            <span class="text-[#0077ff]">›</span>
-          </a>
-          <a href="/rutas#oficinas" class="lambo-menu-link">
-            <span>DIRECTORIO DE SUCURSALES</span>
-            <span class="text-[#0077ff]">›</span>
-          </a>
-          <a href="/login" class="lambo-menu-link">
-            <span>PÁGINA DE ACCESO (LOGIN)</span>
-            <span class="text-[#0077ff]">›</span>
-          </a>
-          <a href="/registro" class="lambo-menu-link">
-            <span>PÁGINA DE REGISTRO</span>
-            <span class="text-[#0077ff]">›</span>
-          </a>
-          <a href="/sucursal/dashboard" class="lambo-menu-link">
-            <span>PANEL DE SUCURSAL</span>
-            <span class="text-[#0077ff]">›</span>
-          </a>
-          <a href="/sucursal/mi-cuenta" class="lambo-menu-link">
-            <span>MI CUENTA PERSONAL</span>
-            <span class="text-[#8b5cf6]">›</span>
-          </a>
-          <a href="/sucursal/admin" class="lambo-menu-link">
-            <span>ADMINISTRACIÓN CENTRAL</span>
-            <span class="text-[#0077ff]">›</span>
-          </a>
+    <!-- Menú desplegable de pantalla completa de 3 columnas (estilo Lamborghini) -->
+    <div id="lambo-full-menu" class="lambo-overlay" aria-hidden="true">
+      <div class="ns-container flex min-h-full flex-col justify-between py-10 md:py-14">
+        <div>
+          <nav aria-label="Menú principal" class="grid gap-x-10 gap-y-2 md:grid-cols-3">
+            {primaryMenu.map((item) => (
+              <a href={item.href} class="lambo-grid-link">
+                <span>{item.label}</span>
+                <svg class="h-4 w-4 opacity-70" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
+                </svg>
+              </a>
+            ))}
+          </nav>
+
+          <div class="my-10 border-t border-white/15"></div>
+
+          <div class="grid gap-x-10 gap-y-1 sm:grid-cols-2 md:grid-cols-3">
+            {secondaryMenu.map((item) => (
+              <a href={item.href} class="lambo-sub-link">
+                <span>{item.label}</span>
+              </a>
+            ))}
+          </div>
         </div>
 
-        <div class="mt-12 border-t border-white/15 pt-8">
-          <div class="grid gap-6 text-xs font-bold uppercase tracking-[0.16em] text-slate-400 sm:grid-cols-3">
-            <div class="border-b border-white/10 pb-3">
-              <span class="block text-[10px] text-[#0077ff]">RED CONECTADA</span>
-              <span class="mt-1 block text-white">COCHABAMBA · SANTA CRUZ · LA PAZ · EL ALTO · ORURO</span>
+        <!-- Barra inferior de preferencias (tema, tamaño de texto, animaciones) -->
+        <div class="mt-12 flex flex-wrap items-center justify-between gap-4 border-t border-white/10 pt-6 text-xs text-slate-300">
+          <div class="flex items-center gap-3 font-semibold uppercase tracking-[0.14em] text-slate-400">
+            <span class="live-dot"></span>
+            <span>Bolivia · Red Nacional Northstar</span>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-5">
+            <button
+              type="button"
+              id="menu-theme-btn"
+              class="inline-flex items-center gap-2 font-semibold text-white transition hover:text-sky-400"
+            >
+              <span id="menu-theme-text">Cambiar a modo oscuro</span>
+            </button>
+
+            <div class="inline-flex items-center gap-2">
+              <button
+                type="button"
+                id="text-scale-dec"
+                aria-label="Reducir tamaño de texto"
+                class="flex h-7 w-7 items-center justify-center rounded-full border border-white/25 text-white transition hover:border-white"
+              >
+                −
+              </button>
+              <button
+                type="button"
+                id="text-scale-inc"
+                aria-label="Aumentar tamaño de texto"
+                class="flex h-7 w-7 items-center justify-center rounded-full border border-white/25 text-white transition hover:border-white"
+              >
+                +
+              </button>
+              <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-300">Tamaño del texto</span>
             </div>
-            <div class="border-b border-white/10 pb-3">
-              <span class="block text-[10px] text-[#0077ff]">MODALIDADES</span>
-              <span class="mt-1 block text-white">PAGADO ORIGEN · POR PAGAR · CRÉDITO CORPORATIVO</span>
-            </div>
-            <div class="border-b border-white/10 pb-3">
-              <span class="block text-[10px] text-[#0077ff]">SEGURIDAD</span>
-              <span class="mt-1 block text-white">TRAZABILIDAD QR · ENTREGA VERIFICADA CON C.I.</span>
-            </div>
+
+            <button
+              type="button"
+              id="motion-toggle-btn"
+              class="inline-flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-slate-300 transition hover:text-white"
+            >
+              <span id="motion-toggle-dot" class="h-2 w-2 rounded-full bg-emerald-400"></span>
+              <span id="motion-toggle-label">Animaciones activas</span>
+            </button>
           </div>
         </div>
       </div>
@@ -167,52 +225,180 @@ const currentPath = Astro.url.pathname;
       <slot />
     </main>
 
-    <footer class="border-t border-white/10 bg-[#0b101e] py-8">
-      <div class="ns-container flex flex-wrap items-center justify-between gap-6">
-        <div class="flex items-center gap-4">
-          <div class="brand-mark text-base">
-            <span class="brand-emblem">N</span>
-            <span>NORTHSTAR</span>
+    <footer class="ns-footer-dark border-t border-white/10">
+      <div class="ns-container py-12">
+        <div class="grid gap-10 md:grid-cols-2 lg:grid-cols-12">
+          <div class="space-y-4 lg:col-span-4">
+            <a href="/" class="inline-flex items-center gap-3">
+              <img
+                src="/brand/northstar-globe.png"
+                alt="Northstar Transportadora"
+                class="h-10 w-10 rounded-full object-cover ring-2 ring-white/25"
+                width="40"
+                height="40"
+              />
+              <div>
+                <p class="ns-footer-title font-['Plus_Jakarta_Sans'] text-base font-bold tracking-[0.14em]">NORTHSTAR</p>
+                <p class="ns-footer-muted text-xs font-medium">Transportadora de Encomiendas</p>
+              </div>
+            </a>
+            <p class="max-w-xs text-[13px] leading-relaxed">
+              Transporte interdepartamental de carga y encomiendas en Bolivia con flota propia, trazabilidad QR y entrega verificada con C.I.
+            </p>
+            <div class="ns-footer-pill inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-medium">
+              <span class="live-dot"></span>
+              Red activa · 5 ciudades conectadas
+            </div>
           </div>
-          <span class="text-xs font-bold uppercase tracking-[0.18em] text-slate-500">
-            BOLIVIA · HIGH PERFORMANCE LOGISTICS
-          </span>
+
+          <div class="lg:col-span-2">
+            <h3 class="text-[11px] font-bold uppercase tracking-[0.14em]">Plataforma</h3>
+            <ul class="mt-4 space-y-2.5 text-[13px]">
+              <li><a href="/" class="transition">Inicio</a></li>
+              <li><a href="/rastreo" class="transition">Rastrear guía</a></li>
+              <li><a href="/#mapa" class="transition">Cotizar envío</a></li>
+              <li><a href="/rutas" class="transition">Rutas y tarifas</a></li>
+              <li><a href="/servicios" class="transition">Servicios</a></li>
+            </ul>
+          </div>
+
+          <div class="lg:col-span-3">
+            <h3 class="text-[11px] font-bold uppercase tracking-[0.14em]">Cobertura Bolivia</h3>
+            <ul class="mt-4 grid grid-cols-2 gap-y-2.5 text-[13px]">
+              <li><a href="/rutas#oficinas" class="transition">Cochabamba</a></li>
+              <li><a href="/rutas#oficinas" class="transition">Santa Cruz</a></li>
+              <li><a href="/rutas#oficinas" class="transition">La Paz</a></li>
+              <li><a href="/rutas#oficinas" class="transition">El Alto</a></li>
+              <li><a href="/rutas#oficinas" class="transition">Oruro</a></li>
+            </ul>
+          </div>
+
+          <div class="lg:col-span-3">
+            <h3 class="text-[11px] font-bold uppercase tracking-[0.14em]">Cuentas y seguridad</h3>
+            <ul class="mt-4 space-y-2.5 text-[13px]">
+              <li><a href="/login" class="transition">Iniciar sesión</a></li>
+              <li><a href="/registro" class="transition">Activar cuenta cliente</a></li>
+              <li class="ns-footer-muted pt-1 text-xs">Entrega garantizada con C.I. original</li>
+              <li class="ns-footer-muted text-xs">Comprobante térmico con código QR</li>
+            </ul>
+          </div>
         </div>
-        <div class="flex flex-wrap items-center gap-6 text-xs font-bold uppercase tracking-[0.16em] text-slate-400">
-          <a href="/" class="hover:text-[#0077ff]">Mapa y Rastreo</a>
-          <a href="/rutas" class="hover:text-[#0077ff]">Rutas</a>
-          <a href="/servicios" class="hover:text-[#0077ff]">Servicios</a>
-          <a href="/login" class="hover:text-[#0077ff]">Acceso</a>
-          <a href="/registro" class="hover:text-[#0077ff]">Registro</a>
+
+        <div class="mt-10 flex flex-wrap items-center justify-between gap-4 border-t border-white/10 pt-6 text-xs">
+          <p class="ns-footer-muted">© {new Date().getFullYear()} NORTHSTAR Transportadora de Encomiendas · Bolivia.</p>
+          <p class="ns-footer-muted">Eje troncal · Operación diaria</p>
         </div>
       </div>
     </footer>
 
     <script>
-      function syncThemeButton() {
-        const current = document.documentElement.getAttribute('data-theme') || 'dark';
-        const sun = document.querySelector('#theme-icon-sun');
-        const moon = document.querySelector('#theme-icon-moon');
-        if (current === 'light') {
+      import { initUi } from '../lib/ui-init';
+      import { clearSession, getSessionUser, isTokenExpired } from '../services/api-client';
+
+      initUi();
+
+      function syncPublicThemeUI() {
+        const theme = document.documentElement.getAttribute('data-theme') || 'light';
+        const sun = document.querySelector('#public-theme-sun');
+        const moon = document.querySelector('#public-theme-moon');
+        const menuThemeText = document.querySelector('#menu-theme-text');
+        const meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute('content', theme === 'light' ? '#f5f6f8' : '#090b10');
+        if (theme === 'light') {
           sun?.classList.remove('hidden');
           moon?.classList.add('hidden');
+          if (menuThemeText) menuThemeText.textContent = 'Cambiar a modo oscuro';
         } else {
           sun?.classList.add('hidden');
           moon?.classList.remove('hidden');
+          if (menuThemeText) menuThemeText.textContent = 'Cambiar a modo claro';
         }
       }
 
-      syncThemeButton();
+      syncPublicThemeUI();
 
-      document.querySelector('#theme-toggle')?.addEventListener('click', () => {
-        const current = document.documentElement.getAttribute('data-theme') || 'dark';
+      function toggleTheme() {
+        const current = document.documentElement.getAttribute('data-theme') || 'light';
         const next = current === 'dark' ? 'light' : 'dark';
         document.documentElement.setAttribute('data-theme', next);
         localStorage.setItem('northstar_theme', next);
-        syncThemeButton();
+        syncPublicThemeUI();
+      }
+
+      document.querySelector('#public-theme-toggle')?.addEventListener('click', toggleTheme);
+      document.querySelector('#menu-theme-btn')?.addEventListener('click', toggleTheme);
+
+      // Menú desplegable Lamborghini
+      const menuBtn = document.querySelector('#lambo-menu-toggle');
+      const fullMenu = document.querySelector('#lambo-full-menu');
+      const iconOpen = document.querySelector('#lambo-icon-open');
+      const iconClose = document.querySelector('#lambo-icon-close');
+      const menuLabel = document.querySelector('#lambo-menu-label');
+
+      function setMenuOpen(open: boolean) {
+        fullMenu?.classList.toggle('is-open', open);
+        fullMenu?.setAttribute('aria-hidden', open ? 'false' : 'true');
+        menuBtn?.setAttribute('aria-expanded', open ? 'true' : 'false');
+        iconOpen?.classList.toggle('hidden', open);
+        iconClose?.classList.toggle('hidden', !open);
+        if (menuLabel) menuLabel.textContent = open ? 'Cerrar' : 'Menú';
+        document.body.style.overflow = open ? 'hidden' : '';
+      }
+
+      menuBtn?.addEventListener('click', () => {
+        setMenuOpen(!fullMenu?.classList.contains('is-open'));
       });
 
-      // Aparición suave de las secciones al hacer scroll.
+      fullMenu?.querySelectorAll('a').forEach((link) => {
+        link.addEventListener('click', () => setMenuOpen(false));
+      });
+
+      document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape' && fullMenu?.classList.contains('is-open')) {
+          setMenuOpen(false);
+        }
+      });
+
+      // Tamaño de texto y animaciones
+      const scales = ['sm', 'md', 'lg'] as const;
+      function applyScale(next: (typeof scales)[number]) {
+        document.documentElement.setAttribute('data-text-scale', next);
+        localStorage.setItem('northstar_text_scale', next);
+      }
+
+      document.querySelector('#text-scale-dec')?.addEventListener('click', () => {
+        const current = (document.documentElement.getAttribute('data-text-scale') || 'md') as (typeof scales)[number];
+        const idx = Math.max(0, scales.indexOf(current) - 1);
+        applyScale(scales[idx]);
+      });
+
+      document.querySelector('#text-scale-inc')?.addEventListener('click', () => {
+        const current = (document.documentElement.getAttribute('data-text-scale') || 'md') as (typeof scales)[number];
+        const idx = Math.min(scales.length - 1, scales.indexOf(current) + 1);
+        applyScale(scales[idx]);
+      });
+
+      const motionDot = document.querySelector('#motion-toggle-dot');
+      const motionLabel = document.querySelector('#motion-toggle-label');
+      function syncMotionUI() {
+        const off = document.documentElement.getAttribute('data-motion') === 'off';
+        motionDot?.classList.toggle('bg-emerald-400', !off);
+        motionDot?.classList.toggle('bg-slate-500', off);
+        if (motionLabel) motionLabel.textContent = off ? 'Animaciones pausadas' : 'Animaciones activas';
+      }
+      syncMotionUI();
+      document.querySelector('#motion-toggle-btn')?.addEventListener('click', () => {
+        const off = document.documentElement.getAttribute('data-motion') === 'off';
+        if (off) {
+          document.documentElement.removeAttribute('data-motion');
+          localStorage.setItem('northstar_motion', 'on');
+        } else {
+          document.documentElement.setAttribute('data-motion', 'off');
+          localStorage.setItem('northstar_motion', 'off');
+        }
+        syncMotionUI();
+      });
+
       const revealables = document.querySelectorAll('.reveal');
       if ('IntersectionObserver' in window) {
         const observer = new IntersectionObserver(
@@ -231,44 +417,18 @@ const currentPath = Astro.url.pathname;
         revealables.forEach((el) => el.classList.add('is-visible'));
       }
 
-      const menuBtn = document.querySelector('#lambo-menu-toggle');
-      const slideMenu = document.querySelector('#lambo-slide-menu');
-      const iconOpen = document.querySelector('#menu-icon-open');
-      const iconClose = document.querySelector('#menu-icon-close');
-      const menuLabel = document.querySelector('#menu-label');
-
-      menuBtn?.addEventListener('click', () => {
-        const isHidden = slideMenu?.classList.contains('hidden');
-        slideMenu?.classList.toggle('hidden', !isHidden);
-        slideMenu?.classList.toggle('animate-fade-in', Boolean(isHidden));
-        iconOpen?.classList.toggle('hidden', Boolean(isHidden));
-        iconClose?.classList.toggle('hidden', !isHidden);
-        if (menuLabel) menuLabel.textContent = isHidden ? 'CERRAR' : 'MENÚ';
-      });
-
-      slideMenu?.querySelectorAll('a').forEach((link) => {
-        link.addEventListener('click', () => {
-          slideMenu.classList.add('hidden');
-          iconOpen?.classList.remove('hidden');
-          iconClose?.classList.add('hidden');
-          if (menuLabel) menuLabel.textContent = 'MENÚ';
-        });
-      });
-
-      const hasSession =
-        Boolean(localStorage.getItem('northstar_access_token')) &&
-        Boolean(localStorage.getItem('northstar_user'));
-      const cta = document.querySelector<HTMLAnchorElement>('#nav-auth-cta');
-      const regCta = document.querySelector<HTMLAnchorElement>('#nav-register-cta');
-      if (
-        hasSession &&
-        cta &&
-        window.location.pathname !== '/login' &&
-        window.location.pathname !== '/registro'
-      ) {
-        cta.innerHTML = '<span>Panel</span><span>→</span>';
-        cta.href = '/sucursal/dashboard';
-        regCta?.classList.add('hidden');
+      const token = localStorage.getItem('northstar_access_token');
+      const sessionUser = getSessionUser<{ role?: string }>();
+      if (token && isTokenExpired(token)) {
+        clearSession();
+      }
+      const hasSession = Boolean(token && !isTokenExpired(token) && sessionUser);
+      const authCta = document.querySelector<HTMLAnchorElement>('#nav-auth-cta');
+      const registerCta = document.querySelector<HTMLAnchorElement>('#nav-register-cta');
+      if (hasSession && authCta && registerCta) {
+        authCta.href = sessionUser?.role === 'CLIENTE' ? '/mi-cuenta/mis-envios' : '/panel';
+        authCta.textContent = sessionUser?.role === 'CLIENTE' ? 'Mi cuenta' : 'Panel';
+        registerCta.classList.add('hidden');
       }
     </script>
   </body>
