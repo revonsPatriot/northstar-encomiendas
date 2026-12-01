@@ -1,0 +1,21 @@
+---
+import PublicLayout from '../layouts/PublicLayout.astro';
+import PublicTrackingIsland from '../components/islands/PublicTrackingIsland';
+---
+
+<PublicLayout title="Rastreo de encomienda · NORTHSTAR">
+  <section class="lambo-hero-bg bg-grid-subtle min-h-[65vh] border-b border-white/10 py-12 md:py-16">
+    <div class="ns-container grid items-start gap-8 xl:grid-cols-12">
+      <div class="xl:col-span-4">
+        <p class="eyebrow">Seguimiento público</p>
+        <h1 class="display-heading mt-3 text-4xl sm:text-5xl">El recorrido de tu guía.</h1>
+        <p class="mt-4 max-w-md text-sm leading-relaxed text-slate-400">
+          Consulta el estado y los hitos registrados. Por privacidad, no mostramos teléfonos ni montos.
+        </p>
+      </div>
+      <div class="xl:col-span-8">
+        <PublicTrackingIsland client:load />
+      </div>
+    </div>
+  </section>
+</PublicLayout>

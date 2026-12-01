@@ -15,7 +15,8 @@ import {
   ParseUUIDPipe,
 } from '@nestjs/common';
 import { TrackRateLimitGuard } from '../../../../common/guards/rate-limit.guard';
-import { Roles } from '../../../../common/decorators/roles.decorator';
+import { RequirePermission } from '../../../../common/decorators/require-permission.decorator';
+import { PermissionsGuard } from '../../../../common/guards/permissions.guard';
 import { RolesGuard } from '../../../../common/guards/roles.guard';
 import type { AuthenticatedRequest } from '../../../auth/infrastructure/guards/jwt-auth.guard';
 import { JwtAuthGuard } from '../../../auth/infrastructure/guards/jwt-auth.guard';
@@ -51,7 +52,7 @@ function assertGuide(guideNumber: string): string {
 }
 
 @Controller('shipments')
-@UseGuards(JwtAuthGuard, RolesGuard)
+@UseGuards(JwtAuthGuard, RolesGuard, PermissionsGuard)
 export class ShipmentsController {
   constructor(
     private readonly registerShipment: RegisterShipmentUseCase,
@@ -158,7 +159,7 @@ export class ShipmentsController {
   }
 
   @Patch(':guideNumber/cancel')
-  @Roles('ADMIN_CENTRAL', 'ENCARGADO_SUCURSAL')
+  @RequirePermission('shipments.cancel')
   cancel(
     @Param('guideNumber') guideNumber: string,
     @Body() dto: CancelShipmentDto,
@@ -213,6 +214,14 @@ export class ShipmentsController {
   }
 
   private actor(request: AuthenticatedRequest): Actor {
+    if (
+      request.user.role === 'CLIENTE' ||
+      !request.user.branchId
+    ) {
+      throw new ForbiddenException(
+        'El portal de clientes no tiene acceso a operaciones de sucursal.',
+      );
+    }
     return {
       userId: request.user.userId,
       branchId: request.user.branchId,

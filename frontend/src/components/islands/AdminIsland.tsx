@@ -82,6 +82,40 @@ const paymentLabels: Record<PaymentType, string> = {
 
 type Tab = 'encomiendas' | 'usuarios' | 'sucursales' | 'rutas' | 'clientes' | 'reportes';
 
+const moduleDescriptions: Record<Tab, string> = {
+  encomiendas: 'Consulta estados, pagos y recorridos de toda la red.',
+  usuarios: 'Administra accesos, roles y asignaciones por sucursal.',
+  sucursales: 'Mantén actualizado el directorio de oficinas y cobertura.',
+  rutas: 'Configura tarifas y tiempos estimados entre sucursales.',
+  clientes: 'Gestiona perfiles, contactos y cuentas corporativas.',
+  reportes: 'Analiza volumen, ingresos y operación por periodo.',
+};
+
+function AdminEmptyState({
+  title,
+  description,
+  actionLabel,
+  onAction,
+}: {
+  title: string;
+  description: string;
+  actionLabel?: string;
+  onAction?: () => void;
+}) {
+  return (
+    <div className="admin-empty-state col-span-full">
+      <Package className="h-8 w-8" aria-hidden="true" />
+      <h3 className="font-bold">{title}</h3>
+      <p className="mt-1 max-w-md text-sm text-slate-500">{description}</p>
+      {actionLabel && onAction && (
+        <button type="button" onClick={onAction} className="ns-btn-outline mt-4 px-4 py-2 text-xs">
+          {actionLabel}
+        </button>
+      )}
+    </div>
+  );
+}
+
 export default function AdminIsland() {
   const me = getSessionUser<{ id: string; role: string }>();
   const [tab, setTab] = useState<Tab>('encomiendas');
@@ -334,13 +368,39 @@ export default function AdminIsland() {
         Icon: FileText,
       },
     ];
+  const activeTab = tabs.find((item) => item.id === tab);
+  const activeCount = activeTab?.count ?? 0;
+  const isInitialLoading = loading && !overview;
 
   return (
-    <div className="animate-fade-up space-y-6">
+    <div className="admin-workspace animate-fade-up space-y-6">
+      <section className="admin-heading flex flex-wrap items-end justify-between gap-5 p-6 md:p-8">
+        <div>
+          <p className="eyebrow">NORTHSTAR · OPERACIONES</p>
+          <h2 className="display-heading mt-2 text-3xl md:text-4xl">
+            Centro de operaciones
+          </h2>
+          <p className="mt-2 max-w-2xl text-sm text-slate-500 md:text-base">
+            {moduleDescriptions[tab]}
+          </p>
+        </div>
+        <div className="flex items-center gap-3 rounded-xl border border-white/10 bg-white/5 px-4 py-3">
+          <span className="live-dot" aria-hidden="true" />
+          <div>
+            <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+              {activeTab?.label ?? 'MÓDULO'}
+            </p>
+            <p className="text-sm font-bold">
+              {activeCount.toLocaleString('es-BO')} registros
+            </p>
+          </div>
+        </div>
+      </section>
+
       {/* Telemetría Global con Iconos Hexagonales y Barra de Flujo en Tiempo Real */}
       {overview && (
         <section className="no-print space-y-4">
-          <div className="grid grid-cols-2 gap-px border border-white/10 bg-white/10 lg:grid-cols-6">
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 2xl:grid-cols-6">
             {[
               [Package, 'GUÍAS EN RED', String(overview.totalShipments)],
               [Wallet, 'FACTURADO', `BS ${overview.totalBilled.toFixed(0)}`],
@@ -370,7 +430,7 @@ export default function AdminIsland() {
                 <div
                   key={String(label)}
                   style={{ animationDelay: `${idx * 40}ms` }}
-                  className="animate-fade-up flex items-center justify-between bg-[#0d0f14] p-5"
+                  className="admin-stat animate-fade-up flex items-center justify-between p-5"
                 >
                   <div>
                     <p className="eyebrow">{String(label)}</p>
@@ -384,7 +444,7 @@ export default function AdminIsland() {
             })}
           </div>
 
-          <div className="grid grid-cols-2 gap-3 border border-white/10 bg-[#0d0f14] p-4 sm:grid-cols-4">
+          <div className="admin-flow grid grid-cols-2 gap-3 p-4 sm:grid-cols-4">
             {(
               [
                 ['REGISTRADO', '1. EN ORIGEN'],
@@ -428,8 +488,8 @@ export default function AdminIsland() {
       )}
 
       {/* Barra de pestañas con iconos + Buscador + Botón Slidebar Drawer */}
-      <div className="no-print flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-4">
-        <div className="flex flex-wrap gap-2" role="tablist">
+      <div className="no-print admin-toolbar flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-4">
+        <div className="admin-tabs flex flex-wrap gap-1.5" role="tablist" aria-label="Módulos administrativos">
           {tabs.map(({ id, label, count, Icon }) => (
             <button
               key={id}
@@ -464,16 +524,29 @@ export default function AdminIsland() {
               <input
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="FILTRAR..."
-                className="ns-input w-52 pl-9 py-2 text-xs"
+                aria-label={`Buscar en ${activeTab?.label.toLowerCase() ?? 'el módulo'}`}
+                placeholder="Buscar..."
+                className="ns-input w-52 py-2 pl-9 pr-9 text-xs"
               />
+              {search && (
+                <button
+                  type="button"
+                  onClick={() => setSearch('')}
+                  aria-label="Limpiar búsqueda"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1 text-slate-500 transition hover:bg-white/10 hover:text-current"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              )}
             </div>
           )}
 
           <button
             type="button"
             onClick={() => void load()}
-            className={iconBtn}
+            className={`${iconBtn} admin-action-btn`}
+            aria-label={loading ? 'Actualizando datos' : 'Actualizar datos'}
+            disabled={loading}
             title="Sincronizar con PostgreSQL"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
@@ -498,19 +571,27 @@ export default function AdminIsland() {
       </div>
 
       {message && (
-        <p className="animate-fade-in border border-red-500/30 bg-red-950/30 p-3 text-xs font-bold uppercase text-red-300">
+        <p role="alert" aria-live="assertive" className="animate-fade-in border border-red-500/30 bg-red-950/30 p-3 text-xs font-bold uppercase text-red-300">
           {message}
         </p>
       )}
       {notice && (
-        <p className="animate-fade-in border border-emerald-500/30 bg-emerald-950/30 p-3 text-xs font-bold uppercase text-emerald-300">
+        <p role="status" aria-live="polite" className="animate-fade-in border border-emerald-500/30 bg-emerald-950/30 p-3 text-xs font-bold uppercase text-emerald-300">
           {notice}
         </p>
       )}
 
+      {isInitialLoading && (
+        <section className="admin-module grid gap-3 p-5 sm:grid-cols-2 xl:grid-cols-3" aria-label="Cargando datos administrativos" aria-busy="true">
+          {Array.from({ length: 6 }, (_, index) => (
+            <div key={index} className="skeleton h-24 rounded-xl" />
+          ))}
+        </section>
+      )}
+
       {/* TAB 1: CONTROL GLOBAL DE ENCOMIENDAS */}
-      {tab === 'encomiendas' && (
-        <section className="animate-fade-in border border-white/10 bg-[#0d0f14] p-5">
+      {!isInitialLoading && tab === 'encomiendas' && (
+        <section className="admin-module animate-fade-in p-4 md:p-5">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-4">
             <div className="flex flex-wrap gap-2">
               <button
@@ -553,7 +634,14 @@ export default function AdminIsland() {
           </div>
 
           <div className="divide-y divide-white/10 text-sm">
-            {filteredShipments.map((s) => (
+            {filteredShipments.length === 0 ? (
+              <AdminEmptyState
+                title={q ? 'No encontramos encomiendas' : 'Aún no hay encomiendas'}
+                description={q ? 'Prueba con otro término o limpia la búsqueda.' : 'Las guías emitidas aparecerán aquí para su seguimiento y gestión.'}
+                actionLabel={q ? 'Limpiar búsqueda' : undefined}
+                onAction={q ? () => setSearch('') : undefined}
+              />
+            ) : filteredShipments.map((s) => (
               <div
                 key={s.id}
                 className="grid items-center gap-3 py-3.5 xl:grid-cols-[110px_1.2fr_1fr_130px_150px_auto]"
@@ -655,10 +743,17 @@ export default function AdminIsland() {
       )}
 
       {/* TAB 2: USUARIOS Y PERMISOS */}
-      {tab === 'usuarios' && (
-        <section className="animate-fade-in border border-white/10 bg-[#0d0f14] p-5">
+      {!isInitialLoading && tab === 'usuarios' && (
+        <section className="admin-module animate-fade-in p-4 md:p-5">
           <div className="divide-y divide-white/10 text-sm">
-            {filteredUsers.map((user) => (
+            {filteredUsers.length === 0 ? (
+              <AdminEmptyState
+                title={q ? 'No encontramos personal' : 'Aún no hay usuarios'}
+                description={q ? 'Prueba con otro término o limpia la búsqueda.' : 'Agrega personal para habilitar el acceso a la operación.'}
+                actionLabel={q ? 'Limpiar búsqueda' : 'Agregar usuario'}
+                onAction={q ? () => setSearch('') : openNewDrawer}
+              />
+            ) : filteredUsers.map((user) => (
               <div
                 key={user.id}
                 className="grid items-center gap-3 py-3.5 xl:grid-cols-[1.3fr_110px_1fr_1fr_auto]"
@@ -777,12 +872,19 @@ export default function AdminIsland() {
       )}
 
       {/* TAB 3: SUCURSALES */}
-      {tab === 'sucursales' && (
-        <section className="animate-fade-in grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          {filteredBranches.map((branch) => (
+      {!isInitialLoading && tab === 'sucursales' && (
+        <section className="admin-module animate-fade-in grid gap-4 p-4 sm:grid-cols-2 md:p-5 xl:grid-cols-3">
+          {filteredBranches.length === 0 ? (
+            <AdminEmptyState
+              title={q ? 'No encontramos sucursales' : 'Aún no hay sucursales'}
+              description={q ? 'Prueba con otro término o limpia la búsqueda.' : 'Crea oficinas para definir la cobertura de tu red.'}
+              actionLabel={q ? 'Limpiar búsqueda' : 'Crear sucursal'}
+              onAction={q ? () => setSearch('') : openNewDrawer}
+            />
+          ) : filteredBranches.map((branch) => (
             <div
               key={branch.id}
-              className="card-interactive flex flex-col justify-between border border-white/10 bg-[#0d0f14] p-5"
+              className="admin-card card-interactive flex flex-col justify-between border border-white/10 p-5"
             >
               <div>
                 <div className="flex items-center justify-between">
@@ -848,12 +950,19 @@ export default function AdminIsland() {
       )}
 
       {/* TAB 4: RUTAS Y TARIFAS */}
-      {tab === 'rutas' && (
-        <section className="animate-fade-in grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          {filteredRoutes.map((route) => (
+      {!isInitialLoading && tab === 'rutas' && (
+        <section className="admin-module animate-fade-in grid gap-4 p-4 sm:grid-cols-2 md:p-5 xl:grid-cols-3">
+          {filteredRoutes.length === 0 ? (
+            <AdminEmptyState
+              title={q ? 'No encontramos rutas' : 'Aún no hay rutas'}
+              description={q ? 'Prueba con otro término o limpia la búsqueda.' : 'Conecta dos sucursales y define una tarifa para empezar.'}
+              actionLabel={q ? 'Limpiar búsqueda' : 'Crear ruta'}
+              onAction={q ? () => setSearch('') : openNewDrawer}
+            />
+          ) : filteredRoutes.map((route) => (
             <div
               key={route.id}
-              className="card-interactive flex flex-col justify-between border border-white/10 bg-[#0d0f14] p-5"
+              className="admin-card card-interactive flex flex-col justify-between border border-white/10 p-5"
             >
               <div>
                 <div className="flex items-center justify-between">
@@ -929,10 +1038,17 @@ export default function AdminIsland() {
       )}
 
       {/* TAB 5: CLIENTES */}
-      {tab === 'clientes' && (
-        <section className="animate-fade-in border border-white/10 bg-[#0d0f14] p-5">
+      {!isInitialLoading && tab === 'clientes' && (
+        <section className="admin-module animate-fade-in p-4 md:p-5">
           <div className="divide-y divide-white/10 text-sm">
-            {filteredCustomers.map((customer) => (
+            {filteredCustomers.length === 0 ? (
+              <AdminEmptyState
+                title={q ? 'No encontramos clientes' : 'Aún no hay clientes'}
+                description={q ? 'Prueba con otro término o limpia la búsqueda.' : 'Los remitentes y destinatarios registrados aparecerán en este directorio.'}
+                actionLabel={q ? 'Limpiar búsqueda' : 'Agregar cliente'}
+                onAction={q ? () => setSearch('') : openNewDrawer}
+              />
+            ) : filteredCustomers.map((customer) => (
               <div
                 key={customer.id}
                 className="grid items-center gap-3 py-3.5 md:grid-cols-[1.4fr_1fr_1fr_auto]"
@@ -991,7 +1107,7 @@ export default function AdminIsland() {
         </section>
       )}
 
-      {tab === 'reportes' && <ReportsPanel branches={branches} />}
+      {!isInitialLoading && tab === 'reportes' && <div className="admin-module p-4 md:p-5"><ReportsPanel branches={branches} /></div>}
 
       {/* SLIDEBAR DRAWER LATERAL PARA CREAR / EDITAR SIN SATURAR LA PÁGINA */}
       {drawerOpen && (

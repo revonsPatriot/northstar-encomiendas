@@ -1,0 +1,8 @@
+---
+import AdminLayout from '../../layouts/AdminLayout.astro';
+import CustomerAccessIsland from '../../components/islands/CustomerAccessIsland';
+---
+
+<AdminLayout title="Activación de cuenta cliente">
+  <CustomerAccessIsland client:only="react" />
+</AdminLayout>

@@ -3,94 +3,109 @@ import PublicLayout from '../layouts/PublicLayout.astro';
 ---
 
 <PublicLayout title="Servicios Logísticos · NORTHSTAR">
-  <section class="lambo-hero-bg bg-grid-subtle border-b border-white/10 py-16">
-    <div class="ns-container flex flex-wrap items-end justify-between gap-8">
+  <section class="lambo-hero-bg bg-grid-subtle border-b border-white/10 py-14">
+    <div class="ns-container grid items-center gap-8 lg:grid-cols-[1fr_auto]">
       <div class="animate-fade-up">
         <p class="eyebrow">Ingeniería logística</p>
-        <h1 class="display-heading mt-3 text-5xl sm:text-7xl">
-          Servicios <span class="text-gradient">NORTHSTAR.</span>
+        <h1 class="display-heading mt-2 text-3xl sm:text-5xl">
+          Servicios <span class="text-gradient">Northstar</span>
         </h1>
+        <p class="mt-3 max-w-xl text-sm text-slate-400 sm:text-base">
+          Transporte seguro de encomiendas y carga consolidada entre oficinas propias en Bolivia.
+        </p>
+        <div class="mt-6 flex flex-wrap gap-3">
+          <a href="/rutas#cotizador" class="ns-btn-primary">
+            <span>Cotizar ruta</span>
+            <span>→</span>
+          </a>
+          <a href="/#rastreo" class="ns-btn-outline">
+            <span>Rastrear guía</span>
+          </a>
+        </div>
       </div>
-      <div class="flex gap-3">
-        <a href="/rutas" class="ns-btn-primary">
-          <span>COTIZAR RUTA</span>
-          <span>→</span>
-        </a>
-        <a href="/registro" class="ns-btn-outline">
-          <span>REGISTRAR PERSONAL</span>
-        </a>
+
+      <div class="ns-truck-showcase border border-white/10 bg-[#0b101e]/85 p-5">
+        <img
+          src="/brand/northstar-truck.png"
+          alt="Flota oficial NORTHSTAR"
+          class="ns-truck-img mx-auto h-44 w-auto object-contain sm:h-52"
+          loading="eager"
+        />
       </div>
     </div>
   </section>
 
-  <!-- Tarjetas visuales con iconos SVG y mínimo texto -->
   <section class="py-16">
-    <div class="ns-container grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+    <div class="ns-container">
+      <div class="mb-8 max-w-2xl">
+        <h2 class="display-heading text-3xl md:text-4xl">Opciones para cada envío</h2>
+        <p class="mt-3 text-sm leading-relaxed text-slate-400">
+          El precio estimado depende de la ruta y el peso. Para carga voluminosa o necesidades especiales, confirma condiciones con la sucursal antes de llevarla.
+        </p>
+      </div>
+      <div class="grid gap-5 md:grid-cols-2">
       {[
         {
-          code: '01',
-          tag: 'MODALIDAD',
-          title: 'PAGADO EN ORIGEN',
-          metric: 'EMISIÓN INMEDIATA',
+          tag: 'ENCOMIENDAS',
+          title: 'Envío estándar',
+          metric: 'COTIZA POR RUTA Y PESO',
+          description: 'Registra paquetes en sucursal y sigue el recorrido con el número de guía.',
           icon: 'M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8V7m0 1v8m0 0v1',
         },
         {
-          code: '02',
-          tag: 'MODALIDAD',
-          title: 'POR PAGAR DESTINO',
-          metric: 'COBRO EN ENTREGA',
-          icon: 'M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z',
+          tag: 'INTERDEPARTAMENTAL',
+          title: 'Carga de mayor volumen',
+          metric: 'Confirma en sucursal',
+          description: 'Para piezas pesadas o voluminosas, consulta capacidad, recepción y tarifa antes del despacho.',
+          icon: 'M3 7h18M5 7l1.5 13h11L19 7M9 7V5a3 3 0 016 0v2',
         },
         {
-          code: '03',
-          tag: 'EMPRESAS',
-          title: 'CRÉDITO CORPORATIVO',
-          metric: 'CUPO MENSUAL',
-          icon: 'M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1',
-        },
-        {
-          code: '04',
-          tag: 'TRAZABILIDAD',
-          title: 'TICKET TÉRMICO QR',
-          metric: 'RASTREO EN VIVO',
+          tag: 'PREPARACIÓN',
+          title: 'Orientación de embalaje',
+          metric: 'CONSULTA EN SUCURSAL',
+          description: 'Pregunta cómo acondicionar la encomienda según su contenido antes de entregarla.',
           icon: 'M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z',
         },
         {
-          code: '05',
-          tag: 'OPERACIÓN',
-          title: 'DESPACHO Y ARRIBO',
-          metric: 'MANIFIESTO DIGITAL',
-          icon: 'M13 16V6a1 1 0 00-1-1H4a1 1 0 00-1 1v10h10zm0 0h2m4 0h2v-5l-3-4h-5v9z',
-        },
-        {
-          code: '06',
-          tag: 'SEGURIDAD',
-          title: 'ENTREGA CON C.I.',
-          metric: 'IDENTIDAD VERIFICADA',
-          icon: 'M10 6H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V8a2 2 0 00-2-2h-5m-4 0V5a2 2 0 114 0v1m-4 0a2 2 0 104 0',
+          tag: 'SEGUIMIENTO',
+          title: 'Guía con trazabilidad',
+          metric: 'CONSULTA PÚBLICA',
+          description: 'Revisa los hitos de registro, tránsito, llegada a destino y entrega.',
+          icon: 'M15 12a3 3 0 11-6 0 3 3 0 016 0z M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z',
         },
       ].map((item, idx) => (
         <article
-          style={`--reveal-delay: ${idx * 70}ms`}
-          class="reveal card-interactive flex flex-col justify-between border border-white/10 bg-[#0b101e] p-7"
+          class="reveal ns-panel card-interactive p-6 sm:p-7"
         >
           <div class="flex items-center justify-between">
-            <span class="eyebrow">{item.code} · {item.tag}</span>
-            <span class={idx % 2 === 0 ? 'hex-badge' : 'hex-badge hex-badge-violet'}>
+            <span class="eyebrow">{item.tag}</span>
+            <span class={['hex-badge', 'hex-badge hex-badge-cyan', 'hex-badge hex-badge-emerald', 'hex-badge hex-badge-amber', 'hex-badge', 'hex-badge hex-badge-silver'][idx % 6]}>
               <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <path stroke-linecap="round" stroke-linejoin="round" d={item.icon} />
               </svg>
             </span>
           </div>
 
-          <h2 class="display-heading mt-8 text-4xl">{item.title}</h2>
+          <h3 class="display-heading mt-6 text-3xl">{item.title}</h3>
+          <p class="mt-3 min-h-12 text-sm leading-relaxed text-slate-400">{item.description}</p>
 
-          <div class="mt-6 flex items-center justify-between border-t border-white/10 pt-4">
+          <div class="mt-5 flex items-center justify-between border-t border-white/10 pt-4">
             <span class="text-xs font-extrabold uppercase tracking-[0.2em] text-[#FFB800]">{item.metric}</span>
-            <a href="/rutas" class="text-xs font-bold uppercase text-slate-400 hover:text-white">EXPLORAR →</a>
+            <a href="/rutas#cotizador" class="text-xs font-bold uppercase text-slate-400 hover:text-white">COTIZAR →</a>
           </div>
         </article>
       ))}
+      </div>
+    </div>
+  </section>
+
+  <section class="border-t border-white/10 py-12">
+    <div class="ns-container grid gap-6 md:grid-cols-[0.8fr_1.2fr]">
+      <h2 class="display-heading text-2xl sm:text-3xl">Antes de enviar</h2>
+      <div class="space-y-3 text-sm leading-relaxed text-slate-400">
+        <p>Consulta en tu sucursal las restricciones aplicables al contenido, el embalaje y la capacidad de recepción de carga especial.</p>
+        <p>La cotización web es un estimado según la ruta y el peso ingresados; la sucursal confirma las condiciones finales al recibir el paquete.</p>
+      </div>
     </div>
   </section>
 </PublicLayout>

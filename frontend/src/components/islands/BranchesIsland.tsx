@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { CSSProperties } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import {
   ArrowLeftRight,
   ArrowRight,
@@ -16,7 +17,7 @@ import {
   Truck,
   UserPlus,
 } from 'lucide-react';
-import type { Branch, PublicOverview } from '../../../../shared/types/shipment.types';
+import type { Branch } from '../../../../shared/types/shipment.types';
 import {
   BOLIVIA_DEPARTMENTS,
   BOLIVIA_VIEWBOX,
@@ -25,6 +26,7 @@ import {
 } from '../../lib/bolivia-map';
 import { getPublicOverview } from '../../services/shipment.service';
 import AnimatedNumber from '../ui/AnimatedNumber';
+import QueryProvider from '../providers/QueryProvider';
 
 const POLL_MS = 20_000;
 
@@ -111,45 +113,34 @@ function curvePath(a: { x: number; y: number }, b: { x: number; y: number }) {
 
 const money = (value: number | string) => Number(value).toFixed(0);
 
-export default function BranchesIsland({
+function BranchesContent({
   mode = 'carousel',
 }: {
   mode?: 'carousel' | 'grid';
 }) {
-  const [overview, setOverview] = useState<PublicOverview | null>(null);
+  const overviewQuery = useQuery({
+    queryKey: ['public-overview'],
+    queryFn: getPublicOverview,
+    refetchInterval: POLL_MS,
+  });
+  const overview = overviewQuery.data;
   const [originId, setOriginId] = useState('');
   const [destId, setDestId] = useState('');
   const [selecting, setSelecting] = useState<'origin' | 'dest'>('dest');
   const [weightKg, setWeightKg] = useState(10);
   const [departmentFilter, setDepartmentFilter] = useState('');
-  const [updatedAt, setUpdatedAt] = useState<Date | null>(null);
-  const [failed, setFailed] = useState(false);
   const [hasSession, setHasSession] = useState(false);
-  const hasData = useRef(false);
-
-  const load = useCallback(async () => {
-    try {
-      const data = await getPublicOverview();
-      hasData.current = true;
-      setOverview(data);
-      setUpdatedAt(new Date());
-      setFailed(false);
-      const first = data.routes[0];
-      if (first) {
-        setOriginId((current) => current || first.originBranchId);
-        setDestId((current) => current || first.destinationBranchId);
-      }
-    } catch {
-      if (!hasData.current) setFailed(true);
-    }
-  }, []);
 
   useEffect(() => {
     setHasSession(Boolean(localStorage.getItem('northstar_access_token')));
-    void load();
-    const timer = window.setInterval(() => void load(), POLL_MS);
-    return () => window.clearInterval(timer);
-  }, [load]);
+  }, []);
+
+  useEffect(() => {
+    const first = overview?.routes[0];
+    if (!first) return;
+    setOriginId((current) => current || first.originBranchId);
+    setDestId((current) => current || first.destinationBranchId);
+  }, [overview]);
 
   const nodes = useMemo<MapNode[]>(() => {
     if (!overview) return [];
@@ -232,7 +223,7 @@ export default function BranchesIsland({
     setDestId(originId);
   }
 
-  if (failed) {
+  if (overviewQuery.isError && !overview) {
     return (
       <div className="ns-container py-10">
         <p className="border border-red-500/30 bg-red-950/20 p-4 text-sm font-semibold text-red-300">
@@ -321,7 +312,8 @@ export default function BranchesIsland({
             <span className="live-dot" />
             <span>
               En vivo
-              {updatedAt && ` · ${updatedAt.toLocaleTimeString('es-BO', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}`}
+              {overviewQuery.dataUpdatedAt &&
+                ` · ${new Date(overviewQuery.dataUpdatedAt).toLocaleTimeString('es-BO', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}`}
             </span>
           </div>
         </div>
@@ -372,30 +364,6 @@ export default function BranchesIsland({
                 role="img"
                 aria-label="Mapa interactivo de Bolivia con sus departamentos y sucursales"
               >
-                <defs>
-                  {originNode && destNode && (
-                    <linearGradient
-                      id="routeGradient"
-                      gradientUnits="userSpaceOnUse"
-                      x1={originNode.x}
-                      y1={originNode.y}
-                      x2={destNode.x}
-                      y2={destNode.y}
-                    >
-                      <stop offset="0%" stopColor="#0077ff" />
-                      <stop offset="55%" stopColor="#00e5ff" />
-                      <stop offset="100%" stopColor="#8b5cf6" />
-                    </linearGradient>
-                  )}
-                  <filter id="mapGlow" x="-30%" y="-30%" width="160%" height="160%">
-                    <feGaussianBlur stdDeviation="5" result="blur" />
-                    <feMerge>
-                      <feMergeNode in="blur" />
-                      <feMergeNode in="SourceGraphic" />
-                    </feMerge>
-                  </filter>
-                </defs>
-
                 {BOLIVIA_DEPARTMENTS.map((dept, index) => {
                   const has = deptHasBranch(dept.name);
                   const isOrigin = originBranch && normalizeName(originBranch.department) === normalizeName(dept.name);
@@ -437,16 +405,15 @@ export default function BranchesIsland({
                   const b = nodeById.get(route.destinationBranchId);
                   if (!a || !b) return null;
                   return (
-                    <path key={route.id} d={curvePath(a, b)} fill="none" stroke="rgba(0,119,255,0.16)" strokeWidth="1.4" />
+                    <path key={route.id} d={curvePath(a, b)} fill="none" stroke="var(--ns-text-muted)" strokeOpacity="0.22" strokeWidth="1.4" />
                   );
                 })}
 
                 {/* Ruta activa */}
                 {activePath && (
                   <g key={`${originId}-${destId}`}>
-                    <path d={activePath} fill="none" stroke="url(#routeGradient)" strokeWidth="6" opacity="0.35" filter="url(#mapGlow)" />
-                    <path d={activePath} fill="none" stroke="url(#routeGradient)" strokeWidth="3" className="animate-route-flow" />
-                    <circle r="5.5" fill="#ffffff" filter="url(#mapGlow)">
+                    <path d={activePath} fill="none" stroke="var(--ns-text)" strokeWidth="3" className="animate-route-flow" />
+                    <circle r="5.5" fill="var(--ns-primary)">
                       <animateMotion dur="2.4s" repeatCount="indefinite" path={activePath} />
                     </circle>
                   </g>
@@ -457,7 +424,7 @@ export default function BranchesIsland({
                   const isOrigin = branch.id === originId;
                   const isDest = branch.id === destId;
                   const active = isOrigin || isDest;
-                  const color = isOrigin ? '#0077ff' : isDest ? '#8b5cf6' : '#38bdf8';
+                  const color = 'var(--ns-primary)';
                   const label =
                     side === 'top'
                       ? { x, y: y - 15, anchor: 'middle' as const }
@@ -483,7 +450,7 @@ export default function BranchesIsland({
                       }}
                     >
                       {active && <circle cx={x} cy={y} r="11" fill={color} opacity="0.5" className="map-ripple" />}
-                      <circle cx={x} cy={y} r={active ? 8.5 : 6.5} fill={color} stroke="#ffffff" strokeWidth="2.2" />
+                      <circle cx={x} cy={y} r={active ? 8.5 : 6.5} fill={color} stroke="var(--ns-surface)" strokeWidth="2.2" />
                       <text
                         x={label.x}
                         y={label.y}
@@ -760,5 +727,13 @@ export default function BranchesIsland({
         </>
       )}
     </div>
+  );
+}
+
+export default function BranchesIsland(props: { mode?: 'carousel' | 'grid' }) {
+  return (
+    <QueryProvider>
+      <BranchesContent {...props} />
+    </QueryProvider>
   );
 }

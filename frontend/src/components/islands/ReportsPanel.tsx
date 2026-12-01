@@ -381,7 +381,7 @@ export default function ReportsPanel({ branches }: { branches: AdminBranch[] }) 
                           </span>
                         )}
                         <div
-                          className="bar-grow w-full bg-gradient-to-t from-[#0077ff] to-[#8b5cf6] transition-[filter] group-hover:brightness-125"
+                          className="bar-grow w-full bg-[#0077ff] transition-[filter] group-hover:brightness-125"
                           style={{
                             height: `${value > 0 ? Math.max(pct, 4) : 1}%`,
                             animationDelay: `${index * 18}ms`,

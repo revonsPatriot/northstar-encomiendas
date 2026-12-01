@@ -1,0 +1,44 @@
+---
+import AdminLayout from '../../layouts/AdminLayout.astro';
+import DashboardIsland from '../../components/islands/DashboardIsland';
+
+const quickCards = [
+  {
+    href: '/panel/nueva-encomienda',
+    label: 'Ventanilla',
+    title: 'Emitir una guía',
+    desc: 'Registra encomiendas con cálculo automático y QR.',
+  },
+  {
+    href: '/panel/operaciones',
+    label: 'Movimiento de carga',
+    title: 'Despacho y entregas',
+    desc: 'Confirma salidas, arribos y entregas con C.I.',
+  },
+  {
+    href: '/panel/caja',
+    label: 'Cierre diario',
+    title: 'Caja y recaudación',
+    desc: 'Revisa ingresos en origen, destino y arqueo.',
+  },
+];
+---
+
+<AdminLayout title="Panel operativo">
+  <DashboardIsland client:only="react" />
+
+  <section class="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+    {quickCards.map((card) => (
+      <a href={card.href} class="ns-panel card-interactive group flex items-center justify-between gap-4 p-5">
+        <div class="min-w-0">
+          <p class="eyebrow">{card.label}</p>
+          <h2 class="ns-section-title mt-1">{card.title}</h2>
+          <p class="mt-1 text-xs text-slate-400">{card.desc}</p>
+        </div>
+        <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[var(--ns-border)] bg-[var(--ns-surface-alt)] text-sm font-semibold text-[var(--ns-primary)] transition group-hover:border-[var(--ns-primary)] group-hover:bg-[var(--ns-primary)] group-hover:text-[var(--ns-primary-fg)]">
+          →
+        </span>
+      </a>
+    ))}
+  </section>
+</AdminLayout>

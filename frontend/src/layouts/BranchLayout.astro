@@ -21,6 +21,7 @@ const current = Astro.url.pathname.replace(/\/$/, '');
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="robots" content="noindex" />
+    <meta name="theme-color" content="#0b0d10" />
     <title>{title} | NORTHSTAR</title>
     <script is:inline>
       (function () {
@@ -37,7 +38,7 @@ const current = Astro.url.pathname.replace(/\/$/, '');
       })();
     </script>
   </head>
-  <body class="min-h-screen">
+  <body class="branch-shell min-h-screen">
     <div class="flex min-h-screen w-full">
       <!-- Slidebar lateral colapsable -->
       <aside
@@ -47,8 +48,22 @@ const current = Astro.url.pathname.replace(/\/$/, '');
         <div>
           <div class="mb-8 flex items-center justify-between">
             <a href="/sucursal/dashboard" class="brand-mark text-xl">
-              <span class="brand-emblem">N</span>
-              <span class="slidebar-text">NORTHSTAR</span>
+              <img
+                class="brand-logo-image brand-logo-image--sidebar slidebar-text"
+                src="/media/northstar-logo-horizontal.png"
+                alt="NORTHSTAR"
+                width="751"
+                height="324"
+                decoding="async"
+              />
+              <img
+                class="brand-logo-image brand-logo-image--sidebar-compact sidebar-compact-logo hidden"
+                src="/media/northstar-logo-horizontal.png"
+                alt="NORTHSTAR"
+                width="751"
+                height="324"
+                decoding="async"
+              />
             </a>
             <button
               type="button"
@@ -114,7 +129,7 @@ const current = Astro.url.pathname.replace(/\/$/, '');
       </aside>
 
       <div class="flex min-w-0 flex-1 flex-col">
-        <header class="sticky top-0 z-30 border-b border-white/10 bg-[#0b101e]/95 px-5 py-3.5 backdrop-blur md:px-10">
+        <header class="site-header sticky top-0 z-30 border-b border-white/10 bg-[#0b101e]/95 px-5 py-3.5 backdrop-blur md:px-10">
           <div class="flex flex-wrap items-center justify-between gap-4">
             <div class="flex items-center gap-4">
               <div>
@@ -192,6 +207,8 @@ const current = Astro.url.pathname.replace(/\/$/, '');
         const current = document.documentElement.getAttribute('data-theme') || 'dark';
         const sun = document.querySelector('#branch-theme-sun');
         const moon = document.querySelector('#branch-theme-moon');
+        const toggle = document.querySelector('#branch-theme-toggle');
+        const themeColor = document.querySelector('meta[name="theme-color"]');
         if (current === 'light') {
           sun?.classList.remove('hidden');
           moon?.classList.add('hidden');
@@ -199,6 +216,12 @@ const current = Astro.url.pathname.replace(/\/$/, '');
           sun?.classList.add('hidden');
           moon?.classList.remove('hidden');
         }
+        toggle?.setAttribute('aria-pressed', String(current === 'light'));
+        toggle?.setAttribute(
+          'aria-label',
+          current === 'light' ? 'Cambiar a modo oscuro' : 'Cambiar a modo claro',
+        );
+        themeColor?.setAttribute('content', current === 'light' ? '#eceff1' : '#0b0d10');
       }
 
       syncThemeUI();
@@ -218,6 +241,7 @@ const current = Astro.url.pathname.replace(/\/$/, '');
         document.querySelectorAll('.slidebar-text').forEach((el) => {
           el.classList.toggle('hidden');
         });
+        document.querySelector('.sidebar-compact-logo')?.classList.toggle('hidden');
       });
 
       const user = getSessionUser<AuthUser>();

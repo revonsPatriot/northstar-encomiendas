@@ -3,6 +3,30 @@ import PublicLayout from '../layouts/PublicLayout.astro';
 import BranchesIsland from '../components/islands/BranchesIsland';
 ---
 
-<PublicLayout title="Mapa Interactivo de Rutas y Sucursales · NORTHSTAR">
-  <BranchesIsland mode="grid" client:load />
+<PublicLayout title="Rutas y Sucursales · NORTHSTAR">
+  <section class="lambo-hero-bg border-b border-[var(--ns-border)] py-10 md:py-14">
+    <div class="ns-container">
+      <div class="ns-panel grid items-center gap-8 p-6 md:grid-cols-[1fr_auto] md:p-8">
+        <div class="animate-fade-up">
+          <p class="eyebrow">Cobertura nacional</p>
+          <h1 class="display-heading mt-2 text-3xl sm:text-5xl">
+            Rutas y sucursales <span class="text-gradient">Northstar</span>
+          </h1>
+          <p class="mt-2.5 max-w-xl text-sm text-slate-400 sm:text-base">
+            Consulta salidas interdepartamentales, tiempos estimados de tránsito y tarifas por ruta al instante.
+          </p>
+        </div>
+        <img
+          src="/brand/northstar-truck.png"
+          alt="Camión oficial NORTHSTAR"
+          class="ns-truck-img mx-auto h-36 w-auto object-contain sm:h-44"
+          loading="eager"
+        />
+      </div>
+    </div>
+  </section>
+
+  <div id="cotizador" class="scroll-mt-24 py-12">
+    <BranchesIsland mode="grid" client:load />
+  </div>
 </PublicLayout>

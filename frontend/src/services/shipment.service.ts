@@ -55,8 +55,23 @@ export function getPublicOverview(): Promise<PublicOverview> {
   return apiFetch<PublicOverview>('/branches/overview');
 }
 
+export function listSavedCustomers(query?: string): Promise<Customer[]> {
+  return apiFetch<Customer[]>(`/customers${qs({ q: query })}`);
+}
+
 export function searchCustomers(query: string): Promise<Customer[]> {
   return apiFetch<Customer[]>(`/customers/search?q=${encodeURIComponent(query)}`);
+}
+
+export function saveCustomer(customer: {
+  fullName: string;
+  ciNit: string;
+  phone: string;
+}): Promise<Customer> {
+  return apiFetch<Customer>('/customers', {
+    method: 'POST',
+    body: JSON.stringify(customer),
+  });
 }
 
 export function registerShipment(

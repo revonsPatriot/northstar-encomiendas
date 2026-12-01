@@ -10,7 +10,7 @@ const currentPath = Astro.url.pathname;
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#050811" />
+    <meta name="theme-color" content="#0b0d10" />
     <title>{title}</title>
     <script is:inline>
       (function () {
@@ -25,9 +25,9 @@ const currentPath = Astro.url.pathname;
       })();
     </script>
   </head>
-  <body class="min-h-screen flex flex-col">
+  <body class:list={['public-shell min-h-screen flex flex-col', currentPath === '/' ? 'home-shell' : '']}>
     <!-- Top Bar: ☰ MENÚ a la izquierda, Escudo al centro, Acciones a la derecha -->
-    <header class="sticky top-0 z-50 border-b border-white/10 bg-[#0b101e]/95 backdrop-blur-md">
+    <header class="site-header sticky top-0 z-50 border-b border-white/10 bg-[#0b101e]/95 backdrop-blur-md">
       <div class="ns-container grid grid-cols-3 items-center py-4">
         <div class="flex items-center gap-6">
           <button
@@ -53,9 +53,16 @@ const currentPath = Astro.url.pathname;
         </div>
 
         <div class="flex justify-center">
-          <a href="/" class="brand-mark">
-            <span class="brand-emblem">N</span>
-            <span class="hidden sm:inline">NORTHSTAR</span>
+          <a href="/" class="brand-mark" aria-label="NORTHSTAR, inicio">
+            <img
+              class="brand-logo-image brand-logo-image--header"
+              src="/media/northstar-logo-horizontal.png"
+              alt="Transportadora NORTHSTAR"
+              width="751"
+              height="324"
+              fetchpriority="high"
+              decoding="async"
+            />
           </a>
         </div>
 
@@ -167,24 +174,31 @@ const currentPath = Astro.url.pathname;
       <slot />
     </main>
 
-    <footer class="border-t border-white/10 bg-[#0b101e] py-8">
+    <footer class="site-footer border-t border-white/10 bg-[#0b101e] py-6">
       <div class="ns-container flex flex-wrap items-center justify-between gap-6">
         <div class="flex items-center gap-4">
-          <div class="brand-mark text-base">
-            <span class="brand-emblem">N</span>
-            <span>NORTHSTAR</span>
+          <div class="brand-mark">
+            <img
+              class="brand-logo-image brand-logo-image--footer"
+              src="/media/northstar-logo-horizontal.png"
+              alt="Transportadora NORTHSTAR"
+              width="751"
+              height="324"
+              loading="lazy"
+              decoding="async"
+            />
           </div>
-          <span class="text-xs font-bold uppercase tracking-[0.18em] text-slate-500">
+          <span class="footer-caption text-[10px] font-bold uppercase tracking-[0.14em] text-slate-500">
             BOLIVIA · HIGH PERFORMANCE LOGISTICS
           </span>
         </div>
-        <div class="flex flex-wrap items-center gap-6 text-xs font-bold uppercase tracking-[0.16em] text-slate-400">
+        <nav class="flex flex-wrap items-center gap-5 text-[10px] font-bold uppercase tracking-[0.12em] text-slate-400" aria-label="Enlaces del pie de página">
           <a href="/" class="hover:text-[#0077ff]">Mapa y Rastreo</a>
           <a href="/rutas" class="hover:text-[#0077ff]">Rutas</a>
           <a href="/servicios" class="hover:text-[#0077ff]">Servicios</a>
           <a href="/login" class="hover:text-[#0077ff]">Acceso</a>
           <a href="/registro" class="hover:text-[#0077ff]">Registro</a>
-        </div>
+        </nav>
       </div>
     </footer>
 
@@ -193,6 +207,8 @@ const currentPath = Astro.url.pathname;
         const current = document.documentElement.getAttribute('data-theme') || 'dark';
         const sun = document.querySelector('#theme-icon-sun');
         const moon = document.querySelector('#theme-icon-moon');
+        const toggle = document.querySelector('#theme-toggle');
+        const themeColor = document.querySelector('meta[name="theme-color"]');
         if (current === 'light') {
           sun?.classList.remove('hidden');
           moon?.classList.add('hidden');
@@ -200,6 +216,12 @@ const currentPath = Astro.url.pathname;
           sun?.classList.add('hidden');
           moon?.classList.remove('hidden');
         }
+        toggle?.setAttribute('aria-pressed', String(current === 'light'));
+        toggle?.setAttribute(
+          'aria-label',
+          current === 'light' ? 'Cambiar a modo oscuro' : 'Cambiar a modo claro',
+        );
+        themeColor?.setAttribute('content', current === 'light' ? '#eceff1' : '#0b0d10');
       }
 
       syncThemeButton();

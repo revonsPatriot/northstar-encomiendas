@@ -13,6 +13,14 @@ describe('API (e2e, sin base de datos)', () => {
 
   const prismaMock = {
     shipment: { findUnique: jest.fn().mockResolvedValue(null) },
+    user: {
+      findUnique: jest.fn().mockResolvedValue({
+        isActive: true,
+        role: 'OPERADOR',
+        branchId: '11111111-1111-4111-8111-111111111111',
+        permissions: [],
+      }),
+    },
     $connect: jest.fn(),
     $disconnect: jest.fn(),
   };
