@@ -17,6 +17,7 @@ import {
   MaxLength,
   Min,
   MinLength,
+  ValidateIf,
 } from 'class-validator';
 
 export class CreateUserDto {
@@ -28,7 +29,9 @@ export class CreateUserDto {
   @MaxLength(120)
   fullName!: string;
 
-  @Matches(/^[0-9A-Za-z-]{5,20}$/)
+  @Matches(/^[0-9A-Za-z-]{6,20}$/, {
+    message: 'El C.I. debe tener al menos 6 caracteres.',
+  })
   ci!: string;
 
   @IsEnum(UserRole)
@@ -38,6 +41,11 @@ export class CreateUserDto {
   @MinLength(8)
   @MaxLength(100)
   password!: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(350000)
+  avatarUrl?: string;
 }
 
 export class UpdateUserDto {
@@ -48,7 +56,9 @@ export class UpdateUserDto {
   fullName?: string;
 
   @IsOptional()
-  @Matches(/^[0-9A-Za-z-]{5,20}$/)
+  @Matches(/^[0-9A-Za-z-]{6,20}$/, {
+    message: 'El C.I. debe tener al menos 6 caracteres.',
+  })
   ci?: string;
 
   @IsOptional()
@@ -68,6 +78,11 @@ export class UpdateUserDto {
   @MinLength(8)
   @MaxLength(100)
   password?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(350000)
+  avatarUrl?: string | null;
 }
 
 export class CreateBranchDto {
@@ -191,8 +206,10 @@ export class UpdateRouteDto {
 
 export class AdminCustomerDto {
   @IsOptional()
-  @IsString()
-  @MaxLength(30)
+  @ValidateIf((o: AdminCustomerDto) => Boolean(o.ciNit && o.ciNit.trim().length > 0))
+  @Matches(/^[0-9A-Za-z-]{6,20}$/, {
+    message: 'El C.I. / NIT debe tener al menos 6 caracteres.',
+  })
   ciNit?: string;
 
   @IsString()

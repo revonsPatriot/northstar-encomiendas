@@ -463,25 +463,47 @@ export class PrismaShipmentRepository implements ShipmentRepositoryPort {
 
   private async upsertCustomer(tx: Tx, input: CustomerInput) {
     const ciNit = input.ciNit?.trim() || undefined;
-    const phone = input.phone?.trim() || undefined;
+    const phone = input.phone?.replace(/\s+/g, '').trim() || undefined;
     const fullName = input.fullName.trim();
 
-    if (ciNit) {
-      return tx.customer.upsert({
-        where: { ciNit },
-        update: { ...(phone ? { phone } : {}) },
-        create: { ciNit, fullName, phone },
+    if (ciNit && ciNit.length < 6) {
+      throw new BadRequestException('El C.I. / NIT debe tener al menos 6 caracteres.');
+    }
+    if (phone && phone.replace(/\D/g, '').length < 8) {
+      throw new BadRequestException('El número de teléfono debe tener al menos 8 dígitos.');
+    }
+
+    const [byCi, byPhone] = await Promise.all([
+      ciNit ? tx.customer.findUnique({ where: { ciNit } }) : null,
+      phone ? tx.customer.findUnique({ where: { phone } }) : null,
+    ]);
+
+    if (byCi && byPhone && byCi.id !== byPhone.id) {
+      throw new ConflictException(
+        'Ese número de teléfono ya pertenece a otra persona con distinto C.I.',
+      );
+    }
+
+    if (byCi) {
+      return tx.customer.update({
+        where: { id: byCi.id },
+        data: { fullName, ...(phone ? { phone } : {}) },
       });
     }
 
-    if (phone) {
-      const existing = await tx.customer.findFirst({
-        where: { ciNit: null, phone, fullName: { equals: fullName, mode: 'insensitive' } },
+    if (byPhone) {
+      if (ciNit && byPhone.ciNit && byPhone.ciNit !== ciNit) {
+        throw new ConflictException(
+          'Ese número de teléfono ya está vinculado a otro cliente.',
+        );
+      }
+      return tx.customer.update({
+        where: { id: byPhone.id },
+        data: { fullName, ...(ciNit && !byPhone.ciNit ? { ciNit } : {}) },
       });
-      if (existing) return existing;
     }
 
-    return tx.customer.create({ data: { fullName, phone } });
+    return tx.customer.create({ data: { ciNit, fullName, phone } });
   }
 }
 

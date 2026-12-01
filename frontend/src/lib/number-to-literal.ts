@@ -21,7 +21,7 @@ function underHundred(value: number): string {
   if (value < 16) return UNITS[value];
   if (value < 20) return `dieci${UNITS[value - 10]}`;
   if (value < 30) return value === 20 ? 'veinte' : `veinti${UNITS[value - 20]}`;
-  const tens = ['','','treinta','cuarenta','cincuenta','sesenta','setenta','ochenta','noventa'][Math.floor(value / 10)];
+  const tens = ['','','veinte','treinta','cuarenta','cincuenta','sesenta','setenta','ochenta','noventa'][Math.floor(value / 10)];
   return value % 10 ? `${tens} y ${UNITS[value % 10]}` : tens;
 }
 

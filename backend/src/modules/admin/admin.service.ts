@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -9,6 +10,7 @@ import {
   PaymentType,
   Prisma,
   ShipmentStatus,
+  UserRole,
 } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 import type { AuthenticatedUser } from '../auth/auth.service';
@@ -29,6 +31,7 @@ const userSelect = {
   fullName: true,
   ci: true,
   role: true,
+  avatarUrl: true,
   isActive: true,
   branchId: true,
   createdAt: true,
@@ -152,6 +155,11 @@ export class AdminService {
   }
 
   async createUser(dto: CreateUserDto) {
+    if (dto.role === 'CLIENTE') {
+      throw new BadRequestException(
+        'Las cuentas de cliente se activan desde el portal de clientes.',
+      );
+    }
     const ci = dto.ci.trim();
     const [exists, branch] = await Promise.all([
       this.prisma.user.findUnique({ where: { ci } }),
@@ -172,6 +180,11 @@ export class AdminService {
   }
 
   async updateUser(id: string, dto: UpdateUserDto) {
+    if (dto.role === 'CLIENTE') {
+      throw new BadRequestException(
+        'El rol de personal no puede cambiarse a una cuenta de cliente.',
+      );
+    }
     const user = await this.prisma.user.findUnique({ where: { id } });
     if (!user) throw new NotFoundException('Usuario no encontrado.');
 
@@ -206,14 +219,45 @@ export class AdminService {
     }
     const user = await this.prisma.user.findUnique({ where: { id } });
     if (!user) throw new NotFoundException('Usuario no encontrado.');
-    const used = await this.prisma.shipment.count({
-      where: { OR: [{ dispatchedByUserId: id }, { deliveredByUserId: id }] },
-    });
-    if (used > 0) {
-      await this.prisma.user.update({ where: { id }, data: { isActive: false } });
-      return { deleted: false, deactivated: true };
+    if (user.role === UserRole.ADMIN_CENTRAL && user.isActive) {
+      const otherAdmins = await this.prisma.user.count({
+        where: { role: UserRole.ADMIN_CENTRAL, isActive: true, id: { not: id } },
+      });
+      if (otherAdmins === 0) {
+        throw new ConflictException(
+          'Debe existir al menos un administrador central activo.',
+        );
+      }
     }
-    await this.prisma.user.delete({ where: { id } });
+
+    await this.prisma.$transaction(async (tx) => {
+      await tx.shipment.updateMany({
+        where: { dispatchedByUserId: id },
+        data: { dispatchedByUserId: currentUserId },
+      });
+      await tx.shipment.updateMany({
+        where: { deliveredByUserId: id },
+        data: { deliveredByUserId: null },
+      });
+      await tx.shipmentStatusLog.updateMany({
+        where: { changedByUserId: id },
+        data: { changedByUserId: currentUserId },
+      });
+      await tx.payment.updateMany({
+        where: { userId: id },
+        data: { userId: currentUserId },
+      });
+      await tx.cashClosing.updateMany({
+        where: { userId: id },
+        data: { userId: currentUserId },
+      });
+      await tx.customerActivationCode.updateMany({
+        where: { issuedByUserId: id },
+        data: { issuedByUserId: null },
+      });
+      await tx.user.delete({ where: { id } });
+    });
+
     return { deleted: true, deactivated: false };
   }
 
@@ -377,19 +421,25 @@ export class AdminService {
 
   async createCustomer(dto: AdminCustomerDto) {
     const ciNit = dto.ciNit?.trim() || null;
-    if (ciNit) {
-      const existing = await this.prisma.customer.findUnique({
-        where: { ciNit },
-      });
-      if (existing) {
-        throw new ConflictException('Ya existe un cliente con ese C.I./NIT.');
-      }
+    const phone = dto.phone?.replace(/\s+/g, '').trim() || null;
+    if (phone && phone.replace(/\D/g, '').length < 8) {
+      throw new BadRequestException('El número de teléfono debe tener al menos 8 dígitos.');
+    }
+    const [existingCi, existingPhone] = await Promise.all([
+      ciNit ? this.prisma.customer.findUnique({ where: { ciNit } }) : null,
+      phone ? this.prisma.customer.findUnique({ where: { phone } }) : null,
+    ]);
+    if (existingCi) {
+      throw new ConflictException('Ya existe un cliente con ese C.I./NIT.');
+    }
+    if (existingPhone) {
+      throw new ConflictException('Ya existe un cliente registrado con ese número de teléfono.');
     }
     return this.prisma.customer.create({
       data: {
         ciNit,
         fullName: dto.fullName.trim(),
-        phone: dto.phone?.trim() || null,
+        phone,
         isCorporateAccount: dto.isCorporateAccount ?? false,
         corporateCreditLimit: dto.corporateCreditLimit ?? 0,
       },
@@ -400,6 +450,10 @@ export class AdminService {
     const customer = await this.prisma.customer.findUnique({ where: { id } });
     if (!customer) throw new NotFoundException('Cliente no encontrado.');
     const ciNit = dto.ciNit?.trim() || null;
+    const phone = dto.phone?.replace(/\s+/g, '').trim() || null;
+    if (phone && phone.replace(/\D/g, '').length < 8) {
+      throw new BadRequestException('El número de teléfono debe tener al menos 8 dígitos.');
+    }
     if (ciNit && ciNit !== customer.ciNit) {
       const conflict = await this.prisma.customer.findUnique({
         where: { ciNit },
@@ -408,12 +462,20 @@ export class AdminService {
         throw new ConflictException('Ese C.I./NIT ya pertenece a otro cliente.');
       }
     }
+    if (phone && phone !== customer.phone) {
+      const phoneConflict = await this.prisma.customer.findUnique({
+        where: { phone },
+      });
+      if (phoneConflict) {
+        throw new ConflictException('Ese número de teléfono ya pertenece a otro cliente.');
+      }
+    }
     return this.prisma.customer.update({
       where: { id },
       data: {
         ciNit,
         fullName: dto.fullName.trim(),
-        phone: dto.phone?.trim() || null,
+        phone,
         isCorporateAccount:
           dto.isCorporateAccount ?? customer.isCorporateAccount,
         corporateCreditLimit:
@@ -496,6 +558,12 @@ export class AdminService {
     dto: AdminUpdateShipmentDto,
     actor: AuthenticatedUser,
   ) {
+    const auditBranchId = actor.branchId;
+    if (!auditBranchId) {
+      throw new ForbiddenException(
+        'La cuenta administrativa debe tener una sucursal asignada.',
+      );
+    }
     return this.prisma.$transaction(async (tx) => {
       const shipment = await tx.shipment.findUnique({ where: { id } });
       if (!shipment) throw new NotFoundException('Encomienda no encontrada.');
@@ -574,7 +642,7 @@ export class AdminService {
                     previousStatus: shipment.status,
                     newStatus: nextStatus,
                     changedByUserId: actor.userId,
-                    branchId: actor.branchId,
+                    branchId: auditBranchId,
                     remarks:
                       dto.remarks?.trim() ||
                       `Estado actualizado por administración a ${nextStatus}.`,

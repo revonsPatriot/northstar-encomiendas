@@ -1,0 +1,8 @@
+---
+import AdminLayout from '../../layouts/AdminLayout.astro';
+import AdminIsland from '../../components/islands/AdminIsland';
+---
+
+<AdminLayout title="Administración central">
+  <AdminIsland client:only="react" />
+</AdminLayout>

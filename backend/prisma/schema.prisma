@@ -10,6 +10,7 @@ enum UserRole {
   ADMIN_CENTRAL
   ENCARGADO_SUCURSAL
   OPERADOR
+  CLIENTE
 }
 
 enum ShipmentStatus {
@@ -62,7 +63,11 @@ model User {
   ci           String   @unique
   role         UserRole @default(OPERADOR)
   passwordHash String
+  avatarUrl    String?
   isActive     Boolean  @default(true)
+  permissions  String[] @default([])
+  deactivatedAt      DateTime?
+  deactivationReason String?
   createdAt    DateTime @default(now())
 
   dispatchedShipments Shipment[]          @relation("DispatchedByUser")
@@ -70,6 +75,7 @@ model User {
   statusLogs          ShipmentStatusLog[]
   payments            Payment[]
   cashClosings        CashClosing[]
+  customerActivationCodes CustomerActivationCode[] @relation("ActivationCodeIssuer")
 
   @@map("users")
 }
@@ -78,17 +84,35 @@ model Customer {
   id                   String   @id @default(uuid())
   ciNit                String?  @unique
   fullName             String
-  phone                String?
+  phone                String?  @unique
   isCorporateAccount   Boolean  @default(false)
   corporateCreditLimit Decimal  @default(0.00) @db.Decimal(10, 2)
+  passwordHash         String?
   createdAt            DateTime @default(now())
 
   sentShipments     Shipment[] @relation("SenderCustomer")
   receivedShipments Shipment[] @relation("ConsigneeCustomer")
+  activationCodes   CustomerActivationCode[]
 
   @@index([ciNit])
   @@index([phone])
   @@map("customers")
+}
+
+model CustomerActivationCode {
+  id              String    @id @default(uuid())
+  customerId      String
+  customer        Customer  @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  issuedByUserId  String?
+  issuedByUser    User?     @relation("ActivationCodeIssuer", fields: [issuedByUserId], references: [id], onDelete: SetNull)
+  codeHash        String    @unique
+  expiresAt       DateTime
+  usedAt          DateTime?
+  createdAt       DateTime  @default(now())
+
+  @@index([customerId, usedAt])
+  @@index([expiresAt])
+  @@map("customer_activation_codes")
 }
 
 model Shipment {

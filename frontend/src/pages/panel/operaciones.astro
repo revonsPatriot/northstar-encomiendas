@@ -1,0 +1,14 @@
+---
+import AdminLayout from '../../layouts/AdminLayout.astro';
+import DispatchIsland from '../../components/islands/DispatchIsland';
+import PickupDeliveryIsland from '../../components/islands/PickupDeliveryIsland';
+---
+
+<AdminLayout title="Operaciones · Despacho y entregas">
+  <div class="space-y-8">
+    <DispatchIsland client:only="react" />
+    <section class="border-t border-[var(--ns-border)] pt-7">
+      <PickupDeliveryIsland client:only="react" />
+    </section>
+  </div>
+</AdminLayout>

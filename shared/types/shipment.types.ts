@@ -10,7 +10,38 @@ export type PaymentType =
   | 'POR_PAGAR'
   | 'CUENTA_CORPORATIVA';
 
-export type UserRole = 'ADMIN_CENTRAL' | 'ENCARGADO_SUCURSAL' | 'OPERADOR';
+export type UserRole =
+  | 'ADMIN_CENTRAL'
+  | 'ENCARGADO_SUCURSAL'
+  | 'OPERADOR'
+  | 'CLIENTE';
+
+export type PermissionKey = 'shipments.cancel' | 'cash.close' | 'reports.branch';
+
+export interface PermissionDefinition {
+  key: PermissionKey;
+  label: string;
+  description: string;
+  defaultRoles: UserRole[];
+}
+
+export interface StaffMember {
+  id: string;
+  fullName: string;
+  ci: string;
+  role: UserRole;
+  avatarUrl?: string | null;
+  isActive: boolean;
+  branchId: string;
+  branch: { id: string; name: string; code: string };
+  createdAt: string;
+  deactivatedAt?: string | null;
+  deactivationReason?: string | null;
+  extraPermissions: PermissionKey[];
+  permissions: PermissionKey[];
+  emitted: number;
+  delivered: number;
+}
 
 export interface Branch {
   id: string;
@@ -129,10 +160,12 @@ export interface AdminOverview {
 
 export interface AuthUser {
   id: string;
-  branchId: string;
+  branchId: string | null;
   ci: string;
   fullName: string;
   role: UserRole;
+  avatarUrl?: string | null;
+  permissions?: PermissionKey[];
 }
 
 export interface LoginResponse {
@@ -216,12 +249,15 @@ export interface ShipmentReport {
 
 export interface AccountProfile {
   id: string;
-  branchId: string;
+  branchId: string | null;
   ci: string;
   fullName: string;
   role: UserRole;
+  avatarUrl?: string | null;
   isActive: boolean;
-  branch: { name: string; code: string };
+  branch?: { name: string; code: string } | null;
+  permissions?: PermissionKey[];
+  extraPermissions?: PermissionKey[];
 }
 
 export interface AccountActivity {
@@ -238,4 +274,22 @@ export interface AccountActivity {
     destinationCode: string;
     consigneeName: string;
   }>;
+}
+
+export interface CustomerShipment {
+  guideNumber: string;
+  status: ShipmentStatus;
+  createdAt: string;
+  arrivedAt: string | null;
+  deliveredAt: string | null;
+  originBranch: { name: string; department: string };
+  destinationBranch: { name: string; department: string };
+  sentByYou: boolean;
+  receivedByYou: boolean;
+}
+
+export interface CustomerActivationCode {
+  code: string;
+  expiresAt: string;
+  customer: { id: string; ci: string };
 }

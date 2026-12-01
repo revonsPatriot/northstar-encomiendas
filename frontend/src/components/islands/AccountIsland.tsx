@@ -30,6 +30,7 @@ const roleLabels: Record<AccountProfile['role'], string> = {
   ADMIN_CENTRAL: 'Administrador Central',
   ENCARGADO_SUCURSAL: 'Encargado de Sucursal',
   OPERADOR: 'Operador de Ventanilla',
+  CLIENTE: 'Cliente',
 };
 
 const rolePermissions: Record<AccountProfile['role'], string[]> = {
@@ -50,6 +51,10 @@ const rolePermissions: Record<AccountProfile['role'], string[]> = {
     'Despacho desde origen y recepción en sucursal destino',
     'Confirmación de entrega con verificación de C.I. y cobro en destino',
     'Registro de arqueo diario de caja',
+  ],
+  CLIENTE: [
+    'Consulta privada de envíos asociados a su C.I.',
+    'Seguimiento en tiempo real de sus guías',
   ],
 };
 
@@ -212,7 +217,7 @@ export default function AccountIsland() {
                   </span>
                   <span className="inline-flex items-center gap-1.5">
                     <Building2 className="h-3.5 w-3.5 text-[#8b5cf6]" />
-                    {profile ? `${profile.branch.code} · ${profile.branch.name}` : '—'}
+                    {profile?.branch ? `${profile.branch.code} · ${profile.branch.name}` : '—'}
                   </span>
                 </p>
               </div>
