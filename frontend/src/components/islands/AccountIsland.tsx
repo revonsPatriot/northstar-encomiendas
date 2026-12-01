@@ -162,7 +162,7 @@ export default function AccountIsland() {
   return (
     <div className="animate-fade-up space-y-6">
       {isWelcome && (
-        <div className="animate-fade-in flex flex-wrap items-center justify-between gap-4 border border-[#8b5cf6]/50 bg-gradient-to-r from-[#0077ff]/15 via-transparent to-[#8b5cf6]/20 p-5">
+        <div className="animate-fade-in flex flex-wrap items-center justify-between gap-4 border border-white/15 bg-[#0b101e] p-5">
           <div className="flex items-center gap-3">
             <span className="hex-badge hex-badge-violet">
               <Sparkles className="h-5 w-5" />

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import {
   CheckCircle2,
   Clock,
@@ -9,21 +9,17 @@ import {
 import type { DashboardStats } from '../../../../shared/types/shipment.types';
 import { getSessionUser } from '../../services/api-client';
 import { getDashboard } from '../../services/shipment.service';
+import QueryProvider from '../providers/QueryProvider';
 
-export default function DashboardIsland() {
+function DashboardContent() {
   const user = getSessionUser<{ branchId: string }>();
-  const [stats, setStats] = useState<DashboardStats | null>(null);
-  const [error, setError] = useState('');
-
-  useEffect(() => {
-    getDashboard(user?.branchId)
-      .then(setStats)
-      .catch((e) =>
-        setError(
-          e instanceof Error ? e.message : 'No se pudieron cargar las métricas.',
-        ),
-      );
-  }, [user?.branchId]);
+  const {
+    data: stats,
+    error,
+  } = useQuery<DashboardStats, Error>({
+    queryKey: ['dashboard', user?.branchId],
+    queryFn: () => getDashboard(user?.branchId),
+  });
 
   const cards = [
     {
@@ -65,7 +61,7 @@ export default function DashboardIsland() {
           role="alert"
           className="mb-4 border border-red-500/30 bg-red-950/30 p-3 text-xs font-bold uppercase text-red-300"
         >
-          {error}
+          {error.message || 'No se pudieron cargar las métricas.'}
         </p>
       )}
       <section className="grid gap-px border border-white/10 bg-white/10 sm:grid-cols-2 lg:grid-cols-5">
@@ -92,5 +88,13 @@ export default function DashboardIsland() {
         ))}
       </section>
     </>
+  );
+}
+
+export default function DashboardIsland() {
+  return (
+    <QueryProvider>
+      <DashboardContent />
+    </QueryProvider>
   );
 }
