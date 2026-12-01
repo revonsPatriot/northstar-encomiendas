@@ -52,16 +52,17 @@ const faqs = [
 
 <PublicLayout title="NORTHSTAR · Encomiendas con seguimiento en tiempo real">
   <!-- HERO -->
-  <section class="lambo-hero-bg bg-grid-subtle relative overflow-hidden border-b border-white/10 py-14 md:py-20">
-    <svg class="animate-float pointer-events-none absolute -left-10 top-10 h-52 w-52 text-[#0077ff] opacity-20" viewBox="0 0 100 100" fill="none" aria-hidden="true">
-      <polygon points="50,4 92,27 92,73 50,96 8,73 8,27" stroke="currentColor" stroke-width="2" />
-      <polygon points="50,20 78,36 78,64 50,80 22,64 22,36" stroke="currentColor" stroke-width="1" opacity="0.6" />
-    </svg>
-    <svg class="animate-float-slow pointer-events-none absolute -right-12 bottom-6 h-64 w-64 text-[#8b5cf6] opacity-20" viewBox="0 0 100 100" fill="none" aria-hidden="true">
-      <polygon points="50,4 92,27 92,73 50,96 8,73 8,27" stroke="currentColor" stroke-width="2" />
-      <polygon points="50,20 78,36 78,64 50,80 22,64 22,36" stroke="currentColor" stroke-width="1" opacity="0.6" />
-    </svg>
-
+  <section class="home-hero lambo-hero-bg relative overflow-hidden border-b border-white/10 py-14 md:py-20">
+    <img
+      class="hero-truck-watermark"
+      src="/media/northstar-truck-cutout.png"
+      alt=""
+      aria-hidden="true"
+      width="649"
+      height="555"
+      fetchpriority="high"
+      decoding="async"
+    />
     <div class="ns-container relative z-10 grid items-center gap-12 xl:grid-cols-12">
       <div class="animate-fade-up xl:col-span-7">
         <div class="chip-violet inline-flex items-center gap-2.5 px-4 py-1.5 text-xs font-extrabold uppercase tracking-[0.22em]">
@@ -166,7 +167,7 @@ const faqs = [
   <!-- LLAMADO FINAL -->
   <section class="pb-16">
     <div class="ns-container">
-      <div class="reveal relative overflow-hidden border border-[#0077ff]/40 bg-gradient-to-br from-[#0077ff]/15 via-transparent to-[#8b5cf6]/15 p-8 md:p-12">
+      <div class="reveal relative overflow-hidden border border-white/15 bg-[#0b101e] p-8 md:p-12">
         <div class="relative z-10 flex flex-wrap items-center justify-between gap-6">
           <div>
             <p class="eyebrow">Para el equipo NORTHSTAR</p>
