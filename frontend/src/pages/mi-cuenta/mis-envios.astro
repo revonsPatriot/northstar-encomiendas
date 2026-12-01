@@ -1,0 +1,8 @@
+---
+import ClientLayout from '../../layouts/ClientLayout.astro';
+import CustomerShipmentsIsland from '../../components/islands/CustomerShipmentsIsland';
+---
+
+<ClientLayout title="Mis envíos">
+  <CustomerShipmentsIsland client:only="react" />
+</ClientLayout>
