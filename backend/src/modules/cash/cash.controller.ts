@@ -16,6 +16,8 @@ import {
   MaxLength,
   Min,
 } from 'class-validator';
+import { RequirePermission } from '../../common/decorators/require-permission.decorator';
+import { PermissionsGuard } from '../../common/guards/permissions.guard';
 import { JwtAuthGuard } from '../auth/infrastructure/guards/jwt-auth.guard';
 import type { AuthenticatedRequest } from '../auth/infrastructure/guards/jwt-auth.guard';
 import { CashService, todayInBolivia } from './cash.service';
@@ -73,6 +75,8 @@ export class CashController {
   }
 
   @Post('closings')
+  @UseGuards(PermissionsGuard)
+  @RequirePermission('cash.close')
   close(@Body() dto: CloseCashDto, @Req() request: AuthenticatedRequest) {
     return this.cash.close(
       request.user,
