@@ -1,0 +1,71 @@
+---
+---
+<div id="ns-page-loader" class="ns-page-loader" aria-hidden="true">
+  <div class="flex items-center gap-3">
+    <img
+      src="/brand/northstar-globe.png"
+      alt=""
+      class="h-10 w-10 rounded-full object-cover shadow-md"
+      width="40"
+      height="40"
+    />
+    <span class="font-['Plus_Jakarta_Sans'] text-sm font-bold tracking-[0.14em] text-[var(--ns-text)]">
+      NORTHSTAR
+    </span>
+  </div>
+  <div class="ns-page-loader-bar">
+    <span></span>
+  </div>
+</div>
+
+<script is:inline>
+  (function () {
+    var loader = document.getElementById('ns-page-loader');
+    if (!loader) return;
+
+    function hideLoader() {
+      loader.classList.add('is-ready');
+    }
+
+    if (document.readyState === 'complete') {
+      requestAnimationFrame(hideLoader);
+    } else {
+      window.addEventListener('load', function () {
+        requestAnimationFrame(hideLoader);
+      }, { once: true });
+      // Salvaguarda para no bloquear nunca si un recurso externo tarda.
+      window.setTimeout(hideLoader, 700);
+    }
+
+    // Mostrar transición suave al navegar entre páginas internas.
+    document.addEventListener('click', function (event) {
+      var target = event.target;
+      if (!target || !(target instanceof Element)) return;
+      var anchor = target.closest('a[href]');
+      if (!anchor) return;
+      var href = anchor.getAttribute('href') || '';
+      if (
+        !href ||
+        href.startsWith('#') ||
+        href.startsWith('mailto:') ||
+        href.startsWith('tel:') ||
+        anchor.hasAttribute('download') ||
+        anchor.getAttribute('target') === '_blank' ||
+        event.metaKey ||
+        event.ctrlKey ||
+        event.shiftKey ||
+        event.altKey
+      ) {
+        return;
+      }
+      try {
+        var url = new URL(href, window.location.href);
+        if (url.origin === window.location.origin && url.pathname !== window.location.pathname) {
+          loader.classList.remove('is-ready');
+        }
+      } catch (e) {}
+    });
+
+    window.addEventListener('pageshow', hideLoader);
+  })();
+</script>

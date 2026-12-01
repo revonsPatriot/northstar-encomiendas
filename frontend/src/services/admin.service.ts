@@ -1,12 +1,15 @@
 import type {
   AdminOverview,
   Customer,
+  PermissionDefinition,
+  PermissionKey,
   ReportPeriod,
   ShipmentReport,
   PaymentType,
   Route,
   Shipment,
   ShipmentStatus,
+  StaffMember,
   UserRole,
 } from '../../../shared/types/shipment.types';
 import { apiFetch } from './api-client';
@@ -16,6 +19,7 @@ export interface AdminUser {
   fullName: string;
   ci: string;
   role: UserRole;
+  avatarUrl?: string | null;
   isActive: boolean;
   branchId: string;
   branch: { name: string; code: string };
@@ -205,3 +209,50 @@ export const getShipmentReport = (params: {
       branchId: params.branchId,
     })}`,
   );
+
+// --- PERSONAL Y PERMISOS ---
+export const listStaff = () => apiFetch<StaffMember[]>('/admin/staff');
+
+export const getPermissionCatalog = () =>
+  apiFetch<PermissionDefinition[]>('/admin/staff/permissions');
+
+export const issueCustomerActivationCode = (customerId: string) =>
+  apiFetch<{
+    code: string;
+    expiresAt: string;
+    customer: { id: string; ci: string };
+  }>(`/customers/${customerId}/activation-code`, { method: 'POST' });
+
+export const changeStaffRole = (id: string, role: UserRole) =>
+  apiFetch<StaffMember>(`/admin/staff/${id}/role`, {
+    method: 'PATCH',
+    body: JSON.stringify({ role }),
+  });
+
+export const setStaffPermissions = (id: string, permissions: PermissionKey[]) =>
+  apiFetch<StaffMember>(`/admin/staff/${id}/permissions`, {
+    method: 'PATCH',
+    body: JSON.stringify({ permissions }),
+  });
+
+export const deactivateStaff = (id: string, reason?: string) =>
+  apiFetch<StaffMember>(`/admin/staff/${id}/deactivate`, {
+    method: 'POST',
+    body: JSON.stringify({ reason }),
+  });
+
+export const reactivateStaff = (id: string) =>
+  apiFetch<StaffMember>(`/admin/staff/${id}/reactivate`, {
+    method: 'POST',
+  });
+
+export const deleteStaff = (id: string) =>
+  apiFetch<{ deleted: boolean; deactivated: boolean }>(`/admin/staff/${id}`, {
+    method: 'DELETE',
+  });
+
+export const setStaffAvatar = (id: string, avatarUrl: string | null) =>
+  apiFetch<StaffMember>(`/admin/staff/${id}/avatar`, {
+    method: 'PATCH',
+    body: JSON.stringify({ avatarUrl }),
+  });

@@ -9,7 +9,9 @@ import {
   MapPin,
   Navigation,
   Package,
+  Pause,
   Phone,
+  Play,
   Route as RouteIcon,
   Scale,
   Sparkles,
@@ -23,8 +25,10 @@ import {
   normalizeName,
   projectLonLat,
 } from '../../lib/bolivia-map';
+import { getBranchMedia } from '../../lib/media-catalog';
 import { getPublicOverview } from '../../services/shipment.service';
 import AnimatedNumber from '../ui/AnimatedNumber';
+import DestinationsCarousel from './DestinationsCarousel';
 
 const POLL_MS = 20_000;
 
@@ -125,7 +129,10 @@ export default function BranchesIsland({
   const [updatedAt, setUpdatedAt] = useState<Date | null>(null);
   const [failed, setFailed] = useState(false);
   const [hasSession, setHasSession] = useState(false);
+  const [autoTour, setAutoTour] = useState(true);
+  const [hoveredDept, setHoveredDept] = useState<string | null>(null);
   const hasData = useRef(false);
+  const mapSectionRef = useRef<HTMLElement>(null);
 
   const load = useCallback(async () => {
     try {
@@ -151,6 +158,23 @@ export default function BranchesIsland({
     return () => window.clearInterval(timer);
   }, [load]);
 
+  // Recorrido automático por rutas activas de Bolivia (se pausa al interactuar).
+  useEffect(() => {
+    if (!autoTour || !overview || overview.routes.length < 2) return;
+    const routes = overview.routes;
+    const timer = window.setInterval(() => {
+      const idx = routes.findIndex(
+        (r) => r.originBranchId === originId && r.destinationBranchId === destId,
+      );
+      const next = routes[(idx + 1 + routes.length) % routes.length];
+      if (next) {
+        setOriginId(next.originBranchId);
+        setDestId(next.destinationBranchId);
+      }
+    }, 4200);
+    return () => window.clearInterval(timer);
+  }, [autoTour, overview, originId, destId]);
+
   const nodes = useMemo<MapNode[]>(() => {
     if (!overview) return [];
     const spread = spreadNodes(overview.branches.map(baseCoord));
@@ -161,7 +185,11 @@ export default function BranchesIsland({
         .filter((entry) => entry.j !== index)
         .sort((a, b) => a.d - b.d)[0];
       let side: MapNode['side'] = 'top';
-      if (nearest && nearest.d < 50) side = me.x <= nearest.other.x ? 'left' : 'right';
+      if (normalizeName(branch.department) === 'cochabamba') {
+        side = 'top';
+      } else if (nearest && nearest.d < 50) {
+        side = me.x <= nearest.other.x ? 'left' : 'right';
+      }
       return { branch, x: me.x, y: me.y, side };
     });
   }, [overview]);
@@ -205,6 +233,7 @@ export default function BranchesIsland({
   );
 
   function pickBranch(branchId: string) {
+    setAutoTour(false);
     if (branchId === originId) return setSelecting('origin');
     if (branchId === destId) return setSelecting('dest');
     if (selecting === 'origin') {
@@ -217,6 +246,7 @@ export default function BranchesIsland({
   }
 
   function pickDepartment(name: string) {
+    setAutoTour(false);
     if (!overview) return;
     const inDept = overview.branches.filter(
       (b) => normalizeName(b.department) === normalizeName(name),
@@ -228,6 +258,7 @@ export default function BranchesIsland({
   }
 
   function swap() {
+    setAutoTour(false);
     setOriginId(destId);
     setDestId(originId);
   }
@@ -244,27 +275,35 @@ export default function BranchesIsland({
 
   const activePath = originNode && destNode ? curvePath(originNode, destNode) : null;
   const quickRoutes = overview?.routes.slice(0, 6) ?? [];
-  const tickerItems = overview?.routes ?? [];
+  const originMedia = getBranchMedia(originBranch);
+  const destMedia = getBranchMedia(destBranch);
+
+  const marqueeHighlights = [
+    'Cochabamba · Sede Central',
+    'Santa Cruz de la Sierra',
+    'La Paz · Sede de Gobierno',
+    'El Alto · Nodo Logístico',
+    'Oruro · Corredor Altiplano',
+    'Flota Propia Volvo FH',
+    'Trazabilidad QR en Vivo',
+    'Entrega Verificada con C.I.',
+  ];
 
   return (
     <div className="space-y-12">
-      {/* Franja de rutas en movimiento */}
-      {mode === 'carousel' && tickerItems.length > 0 && (
-        <div className="ticker border-y border-white/10 bg-[#0b101e] py-3">
+      {/* Franja institucional en movimiento (sin rutas ni tarifas) */}
+      {mode === 'carousel' && (
+        <div className="ticker border-y border-[var(--ns-border)] bg-[var(--ns-surface)] py-3">
           <div className="ticker-track">
             {[0, 1].map((copy) => (
               <div key={copy} className="flex shrink-0 items-center gap-10 pr-10" aria-hidden={copy === 1}>
-                {tickerItems.map((route) => (
+                {marqueeHighlights.map((item) => (
                   <span
-                    key={`${copy}-${route.id}`}
-                    className="inline-flex items-center gap-2.5 whitespace-nowrap text-xs font-bold uppercase tracking-[0.16em] text-slate-400"
+                    key={`${copy}-${item}`}
+                    className="inline-flex items-center gap-2.5 whitespace-nowrap text-xs font-semibold uppercase tracking-[0.14em]"
                   >
-                    <Truck className="h-3.5 w-3.5 text-[#0077ff]" />
-                    <span className="text-white">
-                      {route.originBranch?.code} → {route.destinationBranch?.code}
-                    </span>
-                    <span className="text-[#0077ff]">Bs {money(route.basePrice)}</span>
-                    <span>~{route.estimatedHours ?? 8} h</span>
+                    <Truck className="h-3.5 w-3.5 text-[var(--ns-primary)]" />
+                    <span className="text-[var(--ns-text)]">{item}</span>
                   </span>
                 ))}
               </div>
@@ -309,66 +348,126 @@ export default function BranchesIsland({
       )}
 
       {/* Mapa interactivo + cotizador */}
-      <section className="ns-container">
+      <section ref={mapSectionRef} className="ns-container scroll-mt-24">
         <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
           <div>
-            <p className="eyebrow">Cotizador interactivo</p>
+            <p className="eyebrow">Cobertura nacional en vivo</p>
             <h2 className="display-heading mt-1 text-3xl md:text-5xl">
-              Marca tu ruta en el <span className="text-gradient">mapa</span>
+              Red interactiva de <span className="text-gradient">Bolivia</span>
             </h2>
           </div>
-          <div className="flex items-center gap-3 text-xs font-bold uppercase tracking-wider text-slate-400">
-            <span className="live-dot" />
-            <span>
+          <div className="flex flex-wrap items-center gap-2">
+            {overview?.routes.slice(0, 4).map((r) => {
+              const isSelected =
+                r.originBranchId === originId && r.destinationBranchId === destId;
+              return (
+                <button
+                  key={r.id}
+                  type="button"
+                  onClick={() => {
+                    setAutoTour(false);
+                    setOriginId(r.originBranchId);
+                    setDestId(r.destinationBranchId);
+                  }}
+                  className={`rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
+                    isSelected
+                      ? 'border-[var(--ns-primary)] bg-[var(--ns-primary)] text-[var(--ns-primary-fg)]'
+                      : 'border-[var(--ns-border)] bg-[var(--ns-surface)] text-slate-400 hover:border-[var(--ns-primary)] hover:text-[var(--ns-text)]'
+                  }`}
+                >
+                  {r.originBranch?.code ?? nodeById.get(r.originBranchId)?.branch.code ?? 'ORI'} →{' '}
+                  {r.destinationBranch?.code ?? nodeById.get(r.destinationBranchId)?.branch.code ?? 'DEST'}
+                </button>
+              );
+            })}
+            <span className="inline-flex items-center gap-2 rounded-full border border-[var(--ns-border)] bg-[var(--ns-surface)] px-3 py-1.5 text-xs font-semibold text-slate-400">
+              <span className="live-dot" />
               En vivo
-              {updatedAt && ` · ${updatedAt.toLocaleTimeString('es-BO', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}`}
+              {updatedAt && ` · ${updatedAt.toLocaleTimeString('es-BO', { hour: '2-digit', minute: '2-digit' })}`}
             </span>
           </div>
         </div>
 
         <div className="grid gap-6 xl:grid-cols-12">
-          {/* MAPA */}
-          <div className="relative overflow-hidden border border-white/15 bg-[#0b101e] p-4 md:p-6 xl:col-span-7">
+          {/* MAPA DE BOLIVIA PROTAGONISTA */}
+          <div className="ns-panel ns-map-stage relative overflow-hidden p-5 md:p-7 xl:col-span-7">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-              <div className="flex flex-wrap gap-2 text-xs font-bold uppercase">
+              <div className="flex flex-wrap gap-2 text-xs font-semibold">
                 <button
                   type="button"
-                  onClick={() => setSelecting('origin')}
-                  className={`btn-tactile flex items-center gap-2 border px-3 py-2 ${
-                    selecting === 'origin' ? 'border-[#0077ff] bg-[#0077ff] text-white' : 'border-white/15 text-slate-300'
+                  onClick={() => {
+                    setAutoTour(false);
+                    setSelecting('origin');
+                  }}
+                  className={`btn-tactile flex items-center gap-2 rounded-full border px-3.5 py-2 ${
+                    selecting === 'origin'
+                      ? 'border-[var(--ns-primary)] bg-[var(--ns-primary)] text-[var(--ns-primary-fg)]'
+                      : 'border-[var(--ns-border)] bg-[var(--ns-surface-alt)] text-slate-400'
                   }`}
                 >
-                  <span className="h-2.5 w-2.5 rounded-full bg-[#0077ff] ring-2 ring-white/60" />
+                  <span className="h-2.5 w-2.5 rounded-full bg-[#0b1633] ring-2 ring-white/80" />
                   Origen · {originBranch?.code ?? '—'}
                 </button>
                 <button
                   type="button"
-                  onClick={() => setSelecting('dest')}
-                  className={`btn-tactile flex items-center gap-2 border px-3 py-2 ${
-                    selecting === 'dest' ? 'border-[#8b5cf6] bg-[#8b5cf6] text-white' : 'border-white/15 text-slate-300'
+                  onClick={() => {
+                    setAutoTour(false);
+                    setSelecting('dest');
+                  }}
+                  className={`btn-tactile flex items-center gap-2 rounded-full border px-3.5 py-2 ${
+                    selecting === 'dest'
+                      ? 'border-[var(--ns-primary)] bg-[var(--ns-primary)] text-[var(--ns-primary-fg)]'
+                      : 'border-[var(--ns-border)] bg-[var(--ns-surface-alt)] text-slate-400'
                   }`}
                 >
-                  <span className="h-2.5 w-2.5 rounded-full bg-[#8b5cf6] ring-2 ring-white/60" />
+                  <span className="h-2.5 w-2.5 rounded-full bg-[#3b82f6] ring-2 ring-white/80" />
                   Destino · {destBranch?.code ?? '—'}
                 </button>
               </div>
-              <button type="button" onClick={swap} className="ns-btn-outline px-3 py-2 text-xs" title="Invertir origen y destino">
-                <ArrowLeftRight className="h-3.5 w-3.5" />
-                <span>Invertir</span>
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setAutoTour((value) => !value)}
+                  className={`btn-tactile inline-flex items-center gap-1.5 rounded-full border px-3 py-2 text-xs font-semibold transition ${
+                    autoTour
+                      ? 'border-[var(--ns-primary)] bg-[var(--ns-primary-soft)] text-[var(--ns-primary)]'
+                      : 'border-[var(--ns-border)] bg-[var(--ns-surface-alt)] text-slate-400'
+                  }`}
+                  title={autoTour ? 'Pausar recorrido automático de rutas' : 'Iniciar recorrido automático'}
+                >
+                  {autoTour ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
+                  <span>{autoTour ? 'Auto' : 'Recorrer'}</span>
+                </button>
+                <button type="button" onClick={swap} className="ns-btn-outline rounded-full px-3.5 py-2 text-xs" title="Invertir origen y destino">
+                  <ArrowLeftRight className="h-3.5 w-3.5" />
+                  <span>Invertir</span>
+                </button>
+              </div>
             </div>
 
-            <p className="mb-2 inline-flex items-center gap-2 text-xs font-semibold text-slate-400">
-              <Sparkles className="h-3.5 w-3.5 text-[#8b5cf6]" />
-              {selecting === 'origin'
-                ? 'Toca un departamento con sucursal para elegir el ORIGEN'
-                : 'Toca un departamento con sucursal para elegir el DESTINO'}
-            </p>
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <p className="inline-flex items-center gap-2 text-xs font-medium text-slate-400">
+                <Sparkles className="h-3.5 w-3.5 text-[var(--ns-primary)]" />
+                {hoveredDept
+                  ? `Departamento: ${hoveredDept} — haz clic para seleccionar`
+                  : selecting === 'origin'
+                    ? 'Haz clic en un departamento con cobertura para elegir el origen'
+                    : 'Haz clic en un departamento con cobertura para elegir el destino'}
+              </p>
+              {activeRoute && originBranch && destBranch && (
+                <span className="animate-fade-in inline-flex items-center gap-1.5 rounded-full border border-[var(--ns-border-strong)] bg-[var(--ns-primary-soft)] px-3 py-1 text-[11px] font-semibold text-[var(--ns-text)]">
+                  <Truck className="h-3.5 w-3.5 text-[var(--ns-primary)]" />
+                  {originBranch.code} → {destBranch.code}
+                  {activeRoute.estimatedHours ? ` · ~${activeRoute.estimatedHours} h` : ''}
+                  {' · '}Bs {money(activeRoute.basePrice)} base
+                </span>
+              )}
+            </div>
 
             <div className="flex justify-center">
               <svg
                 viewBox={`0 0 ${BOLIVIA_VIEWBOX.width} ${BOLIVIA_VIEWBOX.height}`}
-                className="h-auto max-h-[560px] w-full max-w-[560px] select-none"
+                className="h-auto max-h-[610px] w-full max-w-[600px] select-none drop-shadow-xl"
                 role="img"
                 aria-label="Mapa interactivo de Bolivia con sus departamentos y sucursales"
               >
@@ -382,13 +481,13 @@ export default function BranchesIsland({
                       x2={destNode.x}
                       y2={destNode.y}
                     >
-                      <stop offset="0%" stopColor="#0077ff" />
-                      <stop offset="55%" stopColor="#00e5ff" />
-                      <stop offset="100%" stopColor="#8b5cf6" />
+                      <stop offset="0%" stopColor="#1d4ed8" />
+                      <stop offset="50%" stopColor="#38bdf8" />
+                      <stop offset="100%" stopColor="#60a5fa" />
                     </linearGradient>
                   )}
-                  <filter id="mapGlow" x="-30%" y="-30%" width="160%" height="160%">
-                    <feGaussianBlur stdDeviation="5" result="blur" />
+                  <filter id="mapGlow" x="-35%" y="-35%" width="170%" height="170%">
+                    <feGaussianBlur stdDeviation="5.5" result="blur" />
                     <feMerge>
                       <feMergeNode in="blur" />
                       <feMergeNode in="SourceGraphic" />
@@ -400,6 +499,7 @@ export default function BranchesIsland({
                   const has = deptHasBranch(dept.name);
                   const isOrigin = originBranch && normalizeName(originBranch.department) === normalizeName(dept.name);
                   const isDest = destBranch && normalizeName(destBranch.department) === normalizeName(dept.name);
+                  const isCbba = normalizeName(dept.name) === 'cochabamba';
                   return (
                     <g key={dept.name}>
                       <path
@@ -408,21 +508,23 @@ export default function BranchesIsland({
                         className={`dept-shape ${has ? 'has-branch' : ''} ${isOrigin ? 'is-origin' : ''} ${isDest ? 'is-dest' : ''}`}
                         style={{ '--h': DEPT_HUES[index % DEPT_HUES.length] } as CSSProperties}
                         onClick={() => pickDepartment(dept.name)}
+                        onMouseEnter={() => setHoveredDept(has ? dept.name : null)}
+                        onMouseLeave={() => setHoveredDept(null)}
                       >
                         <title>{has ? `${dept.name} · con sucursal` : `${dept.name} · sin sucursal`}</title>
                       </path>
                       <text
                         x={dept.cx}
-                        y={dept.cy + (has ? 24 : 4)}
+                        y={dept.cy + (isCbba ? 35 : has ? 26 : 4)}
                         textAnchor="middle"
                         className="pointer-events-none"
                         style={{
-                          fill: 'var(--ns-text-muted)',
-                          fontSize: 11,
-                          fontWeight: 700,
-                          letterSpacing: '0.14em',
+                          fill: isOrigin || isDest ? '#f5f6f8' : 'var(--ns-text-muted)',
+                          fontSize: has ? 11 : 10,
+                          fontWeight: has ? 700 : 600,
+                          letterSpacing: '0.09em',
                           textTransform: 'uppercase',
-                          opacity: has ? 0.95 : 0.55,
+                          opacity: isOrigin || isDest ? 1 : has ? 0.92 : 0.5,
                         }}
                       >
                         {dept.name}
@@ -437,17 +539,20 @@ export default function BranchesIsland({
                   const b = nodeById.get(route.destinationBranchId);
                   if (!a || !b) return null;
                   return (
-                    <path key={route.id} d={curvePath(a, b)} fill="none" stroke="rgba(0,119,255,0.16)" strokeWidth="1.4" />
+                    <path key={route.id} d={curvePath(a, b)} fill="none" stroke="rgba(148,163,184,0.34)" strokeWidth="1.5" strokeDasharray="3 5" />
                   );
                 })}
 
-                {/* Ruta activa */}
+                {/* Ruta activa con brillo respiratorio y doble señal móvil */}
                 {activePath && (
                   <g key={`${originId}-${destId}`}>
-                    <path d={activePath} fill="none" stroke="url(#routeGradient)" strokeWidth="6" opacity="0.35" filter="url(#mapGlow)" />
-                    <path d={activePath} fill="none" stroke="url(#routeGradient)" strokeWidth="3" className="animate-route-flow" />
-                    <circle r="5.5" fill="#ffffff" filter="url(#mapGlow)">
-                      <animateMotion dur="2.4s" repeatCount="indefinite" path={activePath} />
+                    <path d={activePath} fill="none" stroke="#38bdf8" strokeWidth="10" opacity="0.22" filter="url(#mapGlow)" className="ns-route-halo" />
+                    <path d={activePath} fill="none" stroke="url(#routeGradient)" strokeWidth="3.8" strokeLinecap="round" className="animate-route-flow" />
+                    <circle r="6.5" fill="#ffffff" stroke="#1d4ed8" strokeWidth="2.5" filter="url(#mapGlow)">
+                      <animateMotion dur="2s" repeatCount="indefinite" path={activePath} />
+                    </circle>
+                    <circle r="3.5" fill="#38bdf8" opacity="0.9">
+                      <animateMotion dur="2s" begin="1s" repeatCount="indefinite" path={activePath} />
                     </circle>
                   </g>
                 )}
@@ -457,13 +562,13 @@ export default function BranchesIsland({
                   const isOrigin = branch.id === originId;
                   const isDest = branch.id === destId;
                   const active = isOrigin || isDest;
-                  const color = isOrigin ? '#0077ff' : isDest ? '#8b5cf6' : '#38bdf8';
+                  const color = isOrigin ? '#0b1633' : isDest ? '#2563eb' : '#64748b';
                   const label =
                     side === 'top'
-                      ? { x, y: y - 15, anchor: 'middle' as const }
+                      ? { x, y: y - 16, anchor: 'middle' as const }
                       : side === 'left'
-                        ? { x: x - 14, y: y + 4, anchor: 'end' as const }
-                        : { x: x + 14, y: y + 4, anchor: 'start' as const };
+                        ? { x: x - 15, y: y + 4, anchor: 'end' as const }
+                        : { x: x + 15, y: y + 4, anchor: 'start' as const };
                   return (
                     <g
                       key={branch.id}
@@ -471,6 +576,8 @@ export default function BranchesIsland({
                       tabIndex={0}
                       aria-label={`${branch.name}, ${branch.department}`}
                       className="cursor-pointer outline-none"
+                      onMouseEnter={() => setHoveredDept(`${branch.name} (${branch.department})`)}
+                      onMouseLeave={() => setHoveredDept(null)}
                       onClick={(event) => {
                         event.stopPropagation();
                         pickBranch(branch.id);
@@ -482,19 +589,19 @@ export default function BranchesIsland({
                         }
                       }}
                     >
-                      {active && <circle cx={x} cy={y} r="11" fill={color} opacity="0.5" className="map-ripple" />}
-                      <circle cx={x} cy={y} r={active ? 8.5 : 6.5} fill={color} stroke="#ffffff" strokeWidth="2.2" />
+                      {active && <circle cx={x} cy={y} r="14" fill={isOrigin ? '#2563eb' : '#38bdf8'} opacity="0.55" className="map-ripple" />}
+                      <circle cx={x} cy={y} r={active ? 9.5 : 7} fill={color} stroke="#ffffff" strokeWidth="2.5" />
                       <text
                         x={label.x}
                         y={label.y}
                         textAnchor={label.anchor}
                         style={{
                           fill: 'var(--ns-text)',
-                          fontSize: 12,
+                          fontSize: active ? 13 : 11.5,
                           fontWeight: 800,
-                          letterSpacing: '0.08em',
+                          letterSpacing: '0.06em',
                           stroke: 'var(--ns-surface)',
-                          strokeWidth: 3.5,
+                          strokeWidth: 4,
                           paintOrder: 'stroke',
                         }}
                         className="pointer-events-none"
@@ -507,20 +614,20 @@ export default function BranchesIsland({
               </svg>
             </div>
 
-            <div className="mt-4 flex flex-wrap items-center justify-center gap-x-5 gap-y-1 border-t border-white/10 pt-3 text-[11px] font-bold uppercase tracking-wider text-slate-400">
-              <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-[#0077ff]" />Origen</span>
-              <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-[#8b5cf6]" />Destino</span>
-              <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-[#38bdf8]" />Sucursal</span>
-              <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-slate-600" />Sin cobertura</span>
+            <div className="mt-4 flex flex-wrap items-center justify-center gap-x-5 gap-y-1.5 border-t border-[var(--ns-border)] pt-3.5 text-xs font-medium text-slate-400">
+              <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-[#0b1633] ring-1 ring-white/50" />Origen</span>
+              <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-[#2563eb] ring-1 ring-white/50" />Destino</span>
+              <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-[#64748b]" />Sucursal activa</span>
+              <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-[#d5d8dd]" />Sin cobertura</span>
             </div>
           </div>
 
           {/* COTIZACIÓN */}
-          <div className="flex flex-col gap-5 border border-white/15 bg-[#0b101e] p-6 xl:col-span-5">
-            <div className="flex items-center justify-between border-b border-white/10 pb-4">
+          <div className="ns-panel flex flex-col gap-5 p-6 xl:col-span-5">
+            <div className="flex items-center justify-between border-b border-[var(--ns-border)] pb-4">
               <div>
-                <span className="eyebrow">Precio en tiempo real</span>
-                <h3 className="display-heading mt-1 text-3xl">Tu cotización</h3>
+                <span className="eyebrow">Tarifa en vivo</span>
+                <h3 className="display-heading mt-1 text-2xl sm:text-3xl">Calcula tu envío</h3>
               </div>
               <span className="hex-badge">
                 <Navigation className="h-5 w-5" />
@@ -545,6 +652,26 @@ export default function BranchesIsland({
                 </select>
               </label>
             </div>
+
+            {originBranch && destBranch && (
+              <div className="grid grid-cols-2 gap-2.5">
+                {[
+                  { tag: 'ORIGEN', branch: originBranch, media: originMedia, accent: 'border-[#0077ff]/60' },
+                  { tag: 'DESTINO', branch: destBranch, media: destMedia, accent: 'border-[#94a3b8]/70' },
+                ].map(({ tag, branch, media, accent }) => (
+                  <div key={`${tag}-${branch.id}`} className={`ns-media-card relative h-24 overflow-hidden border ${accent}`}>
+                    <img src={media.src} alt={media.alt} className="h-full w-full object-cover" />
+                    <div className="ns-photo-scrim absolute inset-0" />
+                    <div className="ns-photo-caption absolute inset-x-0 bottom-0 p-2.5">
+                      <span className="block text-[9px] font-extrabold uppercase tracking-wider text-[#00e5ff]">
+                        {tag} · {branch.code}
+                      </span>
+                      <p className="truncate text-xs font-extrabold uppercase">{branch.name}</p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
 
             <div className="border border-white/10 bg-[#050811] p-4">
               <div className="flex items-center justify-between text-xs font-bold uppercase">
@@ -589,7 +716,10 @@ export default function BranchesIsland({
                   <div className="border border-white/15 px-3.5 py-2 text-right">
                     <span className="block text-[10px] font-bold uppercase text-slate-500">Tránsito</span>
                     <strong className="display-heading inline-flex items-center gap-1 text-2xl">
-                      <Clock className="h-4 w-4 text-[#8b5cf6]" />~{activeRoute.estimatedHours ?? 8} h
+                      <Clock className="h-4 w-4 text-[#94a3b8]" />
+                      {activeRoute.estimatedHours == null
+                        ? 'Por confirmar'
+                        : `~${activeRoute.estimatedHours} h`}
                     </strong>
                   </div>
                 </div>
@@ -629,7 +759,7 @@ export default function BranchesIsland({
                           setDestId(route.destinationBranchId);
                         }}
                         className={`btn-tactile border px-3 py-1.5 text-xs font-bold uppercase ${
-                          selected ? 'chip-violet' : 'border-white/15 text-slate-400 hover:border-[#8b5cf6] hover:text-[#8b5cf6]'
+                          selected ? 'chip-violet' : 'border-white/15 text-slate-400 hover:border-[#94a3b8] hover:text-[#cbd5e1]'
                         }`}
                       >
                         {route.originBranch?.code} → {route.destinationBranch?.code}
@@ -642,6 +772,15 @@ export default function BranchesIsland({
           </div>
         </div>
       </section>
+
+      {/* Carrusel dinámico de departamentos de Bolivia */}
+      <DestinationsCarousel
+        branches={overview?.branches}
+        onSelectBranch={(branchId) => {
+          pickBranch(branchId);
+          mapSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }}
+      />
 
       {/* Vista completa: tarifario y sucursales */}
       {mode === 'grid' && (
@@ -668,14 +807,18 @@ export default function BranchesIsland({
                     return (
                       <tr
                         key={route.id}
-                        className={`border-b border-white/5 transition-colors hover:bg-[#0077ff]/10 ${selected ? 'bg-[#8b5cf6]/10' : ''}`}
+                        className={`border-b border-white/5 transition-colors hover:bg-[#0077ff]/10 ${selected ? 'bg-[#94a3b8]/10' : ''}`}
                       >
                         <td className="px-4 py-3 font-bold uppercase">
                           {route.originBranch?.name} → {route.destinationBranch?.name}
                         </td>
                         <td className="px-4 py-3 font-bold text-[#0077ff]">Bs {Number(route.basePrice).toFixed(2)}</td>
                         <td className="px-4 py-3">+Bs {Number(route.pricePerKg).toFixed(2)}</td>
-                        <td className="px-4 py-3">~{route.estimatedHours ?? 8} h</td>
+                        <td className="px-4 py-3">
+                          {route.estimatedHours == null
+                            ? 'Por confirmar'
+                            : `~${route.estimatedHours} h`}
+                        </td>
                         <td className="px-4 py-3 text-right">
                           <button
                             type="button"
@@ -684,7 +827,7 @@ export default function BranchesIsland({
                               setDestId(route.destinationBranchId);
                               window.scrollTo({ top: 0, behavior: 'smooth' });
                             }}
-                            className="text-xs font-bold uppercase text-[#8b5cf6] hover:underline"
+                            className="text-xs font-bold uppercase text-[#0077ff] hover:underline"
                           >
                             Ver en mapa
                           </button>
@@ -721,40 +864,58 @@ export default function BranchesIsland({
               </div>
             </div>
 
-            <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
-              {filteredBranches.map((branch, idx) => (
-                <button
-                  type="button"
-                  key={branch.id}
-                  style={{ animationDelay: `${idx * 50}ms` }}
-                  onClick={() => {
-                    pickBranch(branch.id);
-                    window.scrollTo({ top: 0, behavior: 'smooth' });
-                  }}
-                  className="animate-fade-up card-interactive flex flex-col justify-between border border-white/10 bg-[#0b101e] p-5 text-left"
-                >
-                  <div>
-                    <div className="flex items-center justify-between">
-                      <span className="border border-[#0077ff] bg-[#0077ff]/10 px-2.5 py-0.5 text-xs font-extrabold text-[#0077ff]">
-                        {branch.code}
-                      </span>
-                      <Truck className="h-4 w-4 text-slate-500" />
+            <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+              {filteredBranches.map((branch, idx) => {
+                const media = getBranchMedia(branch);
+                return (
+                  <button
+                    type="button"
+                    key={branch.id}
+                    style={{ animationDelay: `${idx * 50}ms` }}
+                    onClick={() => {
+                      pickBranch(branch.id);
+                      mapSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                    }}
+                    className="animate-fade-up ns-media-card card-interactive flex flex-col justify-between overflow-hidden border border-white/10 bg-[#0b101e] text-left"
+                  >
+                    <div>
+                      <div className="relative h-36 w-full overflow-hidden">
+                        <img
+                          src={media.src}
+                          alt={media.alt}
+                          className="h-full w-full object-cover"
+                          loading="lazy"
+                        />
+                        <div className="ns-photo-scrim absolute inset-0" />
+                        <div className="absolute inset-x-0 top-0 flex items-center justify-between p-3">
+                          <span className="border border-[#0077ff] bg-[#050811]/85 px-2.5 py-0.5 text-xs font-extrabold text-[#00e5ff] backdrop-blur-sm">
+                            {branch.code}
+                          </span>
+                          <Truck className="h-4 w-4 text-white drop-shadow" />
+                        </div>
+                        <p className="ns-photo-caption absolute inset-x-0 bottom-0 truncate px-3 pb-2 text-[10px] font-bold uppercase tracking-wider">
+                          {media.landmark}
+                        </p>
+                      </div>
+
+                      <div className="p-4">
+                        <h3 className="display-heading text-2xl">{branch.name}</h3>
+                        <p className="text-xs font-bold uppercase text-[#94a3b8]">{branch.department}</p>
+                        <p className="mt-2.5 flex items-start gap-2 text-xs text-slate-300">
+                          <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#0077ff]" />
+                          <span>{branch.address}</span>
+                        </p>
+                      </div>
                     </div>
-                    <h3 className="display-heading mt-3 text-2xl">{branch.name}</h3>
-                    <p className="text-xs font-bold uppercase text-[#8b5cf6]">{branch.department}</p>
-                    <p className="mt-3 flex items-start gap-2 text-xs text-slate-300">
-                      <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#0077ff]" />
-                      <span>{branch.address}</span>
-                    </p>
-                  </div>
-                  {branch.phones && (
-                    <p className="mt-4 flex items-center gap-2 border-t border-white/10 pt-3 text-xs font-bold text-slate-400">
-                      <Phone className="h-3.5 w-3.5 text-[#0077ff]" />
-                      <span>{branch.phones}</span>
-                    </p>
-                  )}
-                </button>
-              ))}
+                    {branch.phones && (
+                      <p className="mx-4 mb-4 flex items-center gap-2 border-t border-white/10 pt-3 text-xs font-bold text-slate-400">
+                        <Phone className="h-3.5 w-3.5 text-[#0077ff]" />
+                        <span>{branch.phones}</span>
+                      </p>
+                    )}
+                  </button>
+                );
+              })}
             </div>
           </section>
         </>

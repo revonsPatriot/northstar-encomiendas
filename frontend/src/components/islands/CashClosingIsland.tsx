@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import type { CashClosing, CashSummary } from '../../../../shared/types/shipment.types';
 import { getSessionUser } from '../../services/api-client';
 import { closeCash, getCashSummary, listCashClosings } from '../../services/shipment.service';
+import { LoadingBlock, Spinner } from '../ui/Spinner';
 
 const bs = (value: number | string) => `Bs ${Number(value).toFixed(2)}`;
 
@@ -12,9 +13,11 @@ export default function CashClosingIsland() {
   const [counted, setCounted] = useState('');
   const [notes, setNotes] = useState('');
   const [message, setMessage] = useState('');
+  const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
   const load = useCallback(async () => {
+    setLoading(true);
     try {
       const [current, closings] = await Promise.all([
         getCashSummary(undefined, user?.branchId),
@@ -24,6 +27,8 @@ export default function CashClosingIsland() {
       setHistory(closings);
     } catch (error) {
       setMessage(error instanceof Error ? error.message : 'No se pudo cargar la caja.');
+    } finally {
+      setLoading(false);
     }
   }, [user?.branchId]);
 
@@ -37,6 +42,10 @@ export default function CashClosingIsland() {
   async function submit(event: { preventDefault(): void }) {
     event.preventDefault();
     if (!summary) return;
+    if (counted.trim() === '' || Number.isNaN(Number(counted)) || Number(counted) < 0) {
+      setMessage('Ingresa el monto de efectivo contado en caja (puede ser 0.00 o mayor).');
+      return;
+    }
     setSaving(true);
     setMessage('');
     try {
@@ -92,7 +101,9 @@ export default function CashClosingIsland() {
             {message}
           </p>
         )}
-        {summary?.closing ? (
+        {loading && !summary ? (
+          <LoadingBlock label="Cargando resumen de caja…" />
+        ) : summary?.closing ? (
           <div className="mt-8 border border-emerald-500/30 bg-emerald-950/20 p-5 text-sm text-emerald-200">
             <p className="font-bold uppercase">Arqueo ya registrado hoy</p>
             <p className="mt-2">
@@ -101,11 +112,10 @@ export default function CashClosingIsland() {
             </p>
           </div>
         ) : (
-          <form onSubmit={submit} className="mt-8 space-y-4">
+          <form noValidate onSubmit={submit} className="mt-8 space-y-4">
             <label className="block text-xs font-black uppercase tracking-[0.14em] text-slate-400">
               Efectivo contado en caja
               <input
-                required
                 type="number"
                 min="0"
                 step="0.01"
@@ -137,8 +147,9 @@ export default function CashClosingIsland() {
                 className="ns-input mt-2 py-3"
               />
             </label>
-            <button disabled={saving} className="ns-btn-primary w-full py-4">
-              {saving ? 'Guardando...' : 'Guardar arqueo →'}
+            <button disabled={saving} className="ns-btn-primary w-full py-4 disabled:opacity-50">
+              {saving && <Spinner size="sm" />}
+              <span>{saving ? 'Guardando arqueo…' : 'Guardar arqueo →'}</span>
             </button>
           </form>
         )}

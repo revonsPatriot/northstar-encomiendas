@@ -5,7 +5,7 @@ import {
   HttpStatus,
   Injectable,
 } from '@nestjs/common';
-import type { Request } from 'express';
+import type { Request, Response } from 'express';
 
 interface Bucket {
   count: number;
@@ -40,6 +40,9 @@ export function createRateLimitGuard(limit: number, windowMs: number) {
 
       bucket.count += 1;
       if (bucket.count > limit) {
+        const response = context.switchToHttp().getResponse<Response>();
+        const retryAfter = Math.max(1, Math.ceil((bucket.resetAt - now) / 1000));
+        response.setHeader('Retry-After', String(retryAfter));
         throw new HttpException(
           'Demasiadas solicitudes. Intenta nuevamente en unos minutos.',
           HttpStatus.TOO_MANY_REQUESTS,
@@ -52,4 +55,6 @@ export function createRateLimitGuard(limit: number, windowMs: number) {
 }
 
 export const LoginRateLimitGuard = createRateLimitGuard(10, 15 * 60 * 1000);
+export const PasswordRateLimitGuard = createRateLimitGuard(5, 15 * 60 * 1000);
+export const AvatarRateLimitGuard = createRateLimitGuard(15, 15 * 60 * 1000);
 export const TrackRateLimitGuard = createRateLimitGuard(60, 60 * 1000);

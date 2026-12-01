@@ -8,7 +8,7 @@ import {
 
 export class ConfirmPickupDto {
   @IsString()
-  @MinLength(3)
+  @MinLength(6, { message: 'El C.I. de quien recoge debe tener al menos 6 caracteres.' })
   @MaxLength(20)
   receiverCi!: string;
 

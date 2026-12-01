@@ -28,7 +28,14 @@ export class CashService {
   constructor(private readonly prisma: PrismaService) {}
 
   resolveBranch(user: AuthenticatedUser, requested?: string): string {
-    if (!requested || requested === user.branchId) return user.branchId;
+    if (user.role === 'CLIENTE') {
+      throw new ForbiddenException('El portal de clientes no tiene acceso a caja.');
+    }
+    const branchId = user.branchId;
+    if (!branchId) {
+      throw new ForbiddenException('Tu cuenta no tiene una sucursal asignada.');
+    }
+    if (!requested || requested === branchId) return branchId;
     if (user.role !== 'ADMIN_CENTRAL') {
       throw new ForbiddenException(
         'El usuario no puede operar fuera de su sucursal.',

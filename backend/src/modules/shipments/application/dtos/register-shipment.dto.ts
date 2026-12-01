@@ -10,28 +10,34 @@ import {
   IsPositive,
   IsString,
   IsUUID,
+  Matches,
   Max,
   MaxLength,
   Min,
   MinLength,
+  ValidateIf,
   ValidateNested,
 } from 'class-validator';
 import { PaymentType } from '../../domain/entities/shipment.entity';
 
 class CustomerDto {
   @IsOptional()
-  @IsString()
-  @MaxLength(30)
+  @ValidateIf((o: CustomerDto) => Boolean(o.ciNit && o.ciNit.trim().length > 0))
+  @Matches(/^[0-9A-Za-z-]{6,20}$/, {
+    message: 'El C.I. / NIT debe tener al menos 6 caracteres.',
+  })
   ciNit?: string;
 
   @IsString()
-  @MinLength(2)
+  @MinLength(2, { message: 'El nombre completo debe tener al menos 2 caracteres.' })
   @MaxLength(120)
   fullName!: string;
 
   @IsOptional()
-  @IsString()
-  @MaxLength(30)
+  @ValidateIf((o: CustomerDto) => Boolean(o.phone && o.phone.trim().length > 0))
+  @Matches(/^[0-9+\-\s]{8,20}$/, {
+    message: 'El número de teléfono debe tener al menos 8 dígitos.',
+  })
   phone?: string;
 }
 
