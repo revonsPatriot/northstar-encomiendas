@@ -26,6 +26,9 @@ import type {
   ShipmentStatus,
 } from '../../../../shared/types/shipment.types';
 import { getSessionUser } from '../../services/api-client';
+import ActionDialog, { type ActionDialogConfig } from '../ui/ActionDialog';
+import AvatarBadge from '../ui/AvatarBadge';
+import { LoadingBlock } from '../ui/Spinner';
 import ReportsPanel from './ReportsPanel';
 import {
   createBranch,
@@ -56,9 +59,9 @@ import {
 
 const input = 'ns-input';
 const iconBtn =
-  'btn-tactile inline-flex items-center gap-1.5 border border-white/15 bg-[#060709] px-2.5 py-1.5 text-xs font-bold uppercase hover:border-[#FFB800] hover:text-[#FFB800] disabled:opacity-40';
+  'btn-tactile inline-flex items-center gap-1.5 rounded-lg border border-[var(--ns-border)] bg-[var(--ns-surface-alt)] px-2.5 py-1.5 text-xs font-bold uppercase transition hover:border-[var(--ns-primary)] hover:text-[var(--ns-primary)] disabled:opacity-40';
 const dangerBtn =
-  'btn-tactile inline-flex items-center gap-1.5 border border-red-500/35 bg-[#060709] px-2.5 py-1.5 text-xs font-bold uppercase text-red-300 hover:border-red-400 disabled:opacity-40';
+  'btn-tactile inline-flex items-center gap-1.5 rounded-lg border border-red-500/35 bg-red-950/20 px-2.5 py-1.5 text-xs font-bold uppercase text-red-400 transition hover:border-red-400 disabled:opacity-40';
 
 const roles: Array<{ value: AdminUser['role']; label: string }> = [
   { value: 'OPERADOR', label: 'OPERADOR' },
@@ -152,6 +155,7 @@ export default function AdminIsland() {
   const [editingCustomer, setEditingCustomer] = useState<AdminCustomer | null>(
     null,
   );
+  const [dialog, setDialog] = useState<ActionDialogConfig | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -209,15 +213,17 @@ export default function AdminIsland() {
 
   const filteredUsers = useMemo(
     () =>
-      !q
-        ? users
-        : users.filter(
-          (u) =>
-            u.fullName.toLowerCase().includes(q) ||
-            u.ci.toLowerCase().includes(q) ||
-            u.branch.name.toLowerCase().includes(q),
-        ),
-    [users, q],
+      users.filter((u) => {
+        if (branchFilter && u.branchId !== branchFilter) return false;
+        if (!q) return true;
+        return (
+          u.fullName.toLowerCase().includes(q) ||
+          u.ci.toLowerCase().includes(q) ||
+          u.branch.name.toLowerCase().includes(q) ||
+          u.branch.code.toLowerCase().includes(q)
+        );
+      }),
+    [users, branchFilter, q],
   );
 
   const filteredBranches = useMemo(
@@ -235,14 +241,20 @@ export default function AdminIsland() {
 
   const filteredRoutes = useMemo(
     () =>
-      !q
-        ? routes
-        : routes.filter((r) =>
-          `${r.originBranch?.name} ${r.destinationBranch?.name} ${r.originBranch?.code} ${r.destinationBranch?.code}`
-            .toLowerCase()
-            .includes(q),
-        ),
-    [routes, q],
+      routes.filter((r) => {
+        if (
+          branchFilter &&
+          r.originBranchId !== branchFilter &&
+          r.destinationBranchId !== branchFilter
+        ) {
+          return false;
+        }
+        if (!q) return true;
+        return `${r.originBranch?.name} ${r.destinationBranch?.name} ${r.originBranch?.code} ${r.destinationBranch?.code}`
+          .toLowerCase()
+          .includes(q);
+      }),
+    [routes, branchFilter, q],
   );
 
   const filteredCustomers = useMemo(
@@ -337,62 +349,74 @@ export default function AdminIsland() {
 
   return (
     <div className="animate-fade-up space-y-6">
+      {loading && !overview && <LoadingBlock label="Cargando control central…" />}
       {/* Telemetría Global con Iconos Hexagonales y Barra de Flujo en Tiempo Real */}
       {overview && (
         <section className="no-print space-y-4">
-          <div className="grid grid-cols-2 gap-px border border-white/10 bg-white/10 lg:grid-cols-6">
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-6">
             {[
-              [Package, 'GUÍAS EN RED', String(overview.totalShipments)],
-              [Wallet, 'FACTURADO', `BS ${overview.totalBilled.toFixed(0)}`],
+              [Package, 'GUÍAS EN RED', String(overview.totalShipments), 'hex-badge', 'from-[#0077ff] to-[#38bdf8]'],
+              [Wallet, 'FACTURADO', `BS ${overview.totalBilled.toFixed(0)}`, 'hex-badge hex-badge-emerald', 'from-emerald-500 to-teal-400'],
               [
                 CheckCircle2,
                 'COBRO ORIGEN',
                 `BS ${overview.collectedOrigin.toFixed(0)}`,
+                'hex-badge hex-badge-cyan',
+                'from-cyan-500 to-sky-400',
               ],
               [
                 Truck,
                 'COBRO DESTINO',
                 `BS ${overview.collectedDestination.toFixed(0)}`,
+                'hex-badge hex-badge-amber',
+                'from-amber-500 to-orange-400',
               ],
               [
                 RouteIcon,
                 'OFICINAS / RUTAS',
                 `${overview.activeBranches} / ${overview.activeRoutes}`,
+                'hex-badge',
+                'from-[#0077ff] to-[#94a3b8]',
               ],
               [
                 Users,
                 'EQUIPO / CLIENTES',
                 `${overview.activeUsers} / ${overview.totalCustomers}`,
+                'hex-badge hex-badge-silver',
+                'from-[#94a3b8] to-[#cbd5e1]',
               ],
-            ].map(([Icon, label, val], idx) => {
+            ].map(([Icon, label, val, badgeClass, barClass], idx) => {
               const Comp = Icon as typeof Package;
               return (
                 <div
                   key={String(label)}
-                  style={{ animationDelay: `${idx * 40}ms` }}
-                  className="animate-fade-up flex items-center justify-between bg-[#0d0f14] p-5"
+                  style={{ animationDelay: `${idx * 55}ms` }}
+                  className="animate-fade-up card-interactive ns-panel flex flex-col justify-between p-4"
                 >
-                  <div>
-                    <p className="eyebrow">{String(label)}</p>
-                    <p className="display-heading mt-1 text-3xl">{String(val)}</p>
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="eyebrow truncate">{String(label)}</p>
+                      <p className="ns-kpi-value mt-1 truncate">{String(val)}</p>
+                    </div>
+                    <span className={`${String(badgeClass)} shrink-0`}>
+                      <Comp className="h-4 w-4" />
+                    </span>
                   </div>
-                  <span className="hex-badge">
-                    <Comp className="h-4 w-4" />
-                  </span>
+                  <div className={`mt-3 h-1 w-full rounded-full bg-gradient-to-r ${String(barClass)} opacity-75`} />
                 </div>
               );
             })}
           </div>
 
-          <div className="grid grid-cols-2 gap-3 border border-white/10 bg-[#0d0f14] p-4 sm:grid-cols-4">
+          <div className="ns-panel grid grid-cols-2 gap-4 p-4 sm:grid-cols-4">
             {(
               [
-                ['REGISTRADO', '1. EN ORIGEN'],
-                ['EN_TRANSITO', '2. EN RUTA'],
-                ['EN_SUCURSAL_DESTINO', '3. EN DESTINO'],
-                ['ENTREGADO', '4. ENTREGADAS'],
+                ['REGISTRADO', '1. En origen', 'bg-sky-400', 'text-sky-400'],
+                ['EN_TRANSITO', '2. En ruta', 'bg-[var(--ns-primary)]', 'text-[var(--ns-primary)]'],
+                ['EN_SUCURSAL_DESTINO', '3. En destino', 'bg-amber-400', 'text-amber-400'],
+                ['ENTREGADO', '4. Entregadas', 'bg-emerald-500', 'text-emerald-500'],
               ] as const
-            ).map(([st, label]) => {
+            ).map(([st, label, barColor, textColor]) => {
               const count = overview.statusCounts[st] ?? 0;
               const pct =
                 overview.totalShipments > 0
@@ -406,17 +430,17 @@ export default function AdminIsland() {
                     setTab('encomiendas');
                     setStatusFilter(statusFilter === st ? '' : st);
                   }}
-                  className="text-left"
+                  className="group rounded-lg p-1 text-left transition hover:translate-y-[-1px]"
                 >
-                  <div className="flex items-center justify-between text-xs font-bold uppercase">
-                    <span className="text-slate-400">{label}</span>
-                    <span className="text-[#0077ff]">
+                  <div className="flex items-center justify-between text-xs font-semibold">
+                    <span className="text-slate-400 transition group-hover:text-[var(--ns-text)]">{label}</span>
+                    <span className={`tabular-nums ${textColor}`}>
                       {count} ({pct}%)
                     </span>
                   </div>
-                  <div className="mt-1.5 h-1.5 w-full bg-white/10">
+                  <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-[var(--ns-surface-alt)]">
                     <div
-                      className="h-full bg-[#0077ff] transition-all duration-500"
+                      className={`bar-grow-x h-full rounded-full ${barColor} transition-all duration-500`}
                       style={{ width: `${Math.max(pct, count > 0 ? 8 : 0)}%` }}
                     />
                   </div>
@@ -427,9 +451,9 @@ export default function AdminIsland() {
         </section>
       )}
 
-      {/* Barra de pestañas con iconos + Buscador + Botón Slidebar Drawer */}
-      <div className="no-print flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-4">
-        <div className="flex flex-wrap gap-2" role="tablist">
+      {/* Barra de pestañas con iconos + Buscador */}
+      <div className="no-print ns-panel flex flex-wrap items-center justify-between gap-3 p-3.5">
+        <div className="flex w-full gap-1.5 overflow-x-auto pb-1 sm:w-auto sm:flex-wrap sm:overflow-visible sm:pb-0" role="tablist">
           {tabs.map(({ id, label, count, Icon }) => (
             <button
               key={id}
@@ -440,15 +464,15 @@ export default function AdminIsland() {
                 setSearch('');
                 closeDrawer();
               }}
-              className={`btn-tactile flex items-center gap-2 border px-4 py-2.5 text-xs font-extrabold uppercase tracking-wider ${tab === id
-                ? 'border-[#0077ff] bg-[#0077ff] text-white'
-                : 'border-white/15 bg-[#0d0f14] text-slate-300 hover:border-[#0077ff]'
+              className={`btn-tactile flex shrink-0 items-center gap-2 rounded-lg border px-3 py-2 text-xs font-semibold transition ${tab === id
+                ? 'border-[var(--ns-primary)] bg-[var(--ns-primary)] text-[var(--ns-primary-fg)]'
+                : 'border-transparent bg-[var(--ns-surface-alt)] text-slate-400 hover:border-[var(--ns-border-strong)] hover:text-[var(--ns-text)]'
                 }`}
             >
               <Icon className="h-3.5 w-3.5" />
               <span>{label}</span>
               <span
-                className={`px-1.5 py-0.5 text-[10px] ${tab === id ? 'bg-white/20 text-white' : 'bg-white/10'
+                className={`rounded-full px-1.5 py-0.5 text-[10px] tabular-nums ${tab === id ? 'bg-white/20 text-white' : 'bg-black/10'
                   }`}
               >
                 {count}
@@ -457,17 +481,34 @@ export default function AdminIsland() {
           ))}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
           {tab !== 'reportes' && (
-            <div className="relative">
-              <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-500" />
-              <input
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="FILTRAR..."
-                className="ns-input w-52 pl-9 py-2 text-xs"
-              />
-            </div>
+            <>
+              {(tab === 'encomiendas' || tab === 'usuarios' || tab === 'rutas') && (
+                <select
+                  value={branchFilter}
+                  onChange={(e) => setBranchFilter(e.target.value)}
+                  aria-label="Filtrar por sede"
+                  className="ns-input w-full py-2 text-xs sm:w-48"
+                >
+                  <option value="">Todas las sedes</option>
+                  {branches.map((b) => (
+                    <option key={b.id} value={b.id}>
+                      {b.code} · {b.name}
+                    </option>
+                  ))}
+                </select>
+              )}
+              <div className="relative flex-1 sm:flex-none">
+                <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+                <input
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Buscar…"
+                  className="ns-input w-full py-2 pl-9 text-xs sm:w-48"
+                />
+              </div>
+            </>
           )}
 
           <button
@@ -480,57 +521,57 @@ export default function AdminIsland() {
           </button>
 
           {tab === 'reportes' ? null : tab === 'encomiendas' ? (
-            <a href="/sucursal/registrar" className="ns-btn-primary py-2 px-4">
-              <Plus className="h-4 w-4" />
-              <span>EMITIR GUÍA</span>
+            <a href="/panel/nueva-encomienda" className="ns-btn-primary py-2 px-4 text-xs">
+              <Plus className="h-3.5 w-3.5" />
+              <span>Emitir guía</span>
             </a>
           ) : (
             <button
               type="button"
               onClick={openNewDrawer}
-              className="ns-btn-primary py-2 px-4"
+              className="ns-btn-primary py-2 px-4 text-xs"
             >
-              <Plus className="h-4 w-4" />
-              <span>NUEVO</span>
+              <Plus className="h-3.5 w-3.5" />
+              <span>Nuevo</span>
             </button>
           )}
         </div>
       </div>
 
       {message && (
-        <p className="animate-fade-in border border-red-500/30 bg-red-950/30 p-3 text-xs font-bold uppercase text-red-300">
+        <p className="animate-fade-in rounded-xl border border-red-500/30 bg-red-950/30 p-3 text-xs font-semibold text-red-300">
           {message}
         </p>
       )}
       {notice && (
-        <p className="animate-fade-in border border-emerald-500/30 bg-emerald-950/30 p-3 text-xs font-bold uppercase text-emerald-300">
+        <p className="animate-fade-in rounded-xl border border-emerald-500/30 bg-emerald-950/30 p-3 text-xs font-semibold text-emerald-300">
           {notice}
         </p>
       )}
 
       {/* TAB 1: CONTROL GLOBAL DE ENCOMIENDAS */}
       {tab === 'encomiendas' && (
-        <section className="animate-fade-in border border-white/10 bg-[#0d0f14] p-5">
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-4">
-            <div className="flex flex-wrap gap-2">
+        <section className="ns-panel animate-fade-in p-5">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-[var(--ns-border)] pb-4">
+            <div className="flex flex-wrap gap-1.5">
               <button
                 type="button"
                 onClick={() => setStatusFilter('')}
-                className={`btn-tactile border px-3 py-1.5 text-xs font-bold uppercase ${statusFilter === ''
-                  ? 'border-[#FFB800] bg-[#FFB800] text-black'
-                  : 'border-white/15 text-slate-400'
+                className={`btn-tactile rounded-full border px-3 py-1.5 text-xs font-semibold transition ${statusFilter === ''
+                  ? 'border-[var(--ns-primary)] bg-[var(--ns-primary)] text-[var(--ns-primary-fg)]'
+                  : 'border-[var(--ns-border)] text-slate-400 hover:border-[var(--ns-primary)]'
                   }`}
               >
-                TODOS
+                Todos
               </button>
               {(Object.keys(statusLabels) as ShipmentStatus[]).map((st) => (
                 <button
                   key={st}
                   type="button"
                   onClick={() => setStatusFilter(st)}
-                  className={`btn-tactile border px-3 py-1.5 text-xs font-bold uppercase ${statusFilter === st
-                    ? 'border-[#FFB800] bg-[#FFB800] text-black'
-                    : 'border-white/15 text-slate-400'
+                  className={`btn-tactile rounded-full border px-3 py-1.5 text-xs font-semibold transition ${statusFilter === st
+                    ? 'border-[var(--ns-primary)] bg-[var(--ns-primary)] text-[var(--ns-primary-fg)]'
+                    : 'border-[var(--ns-border)] text-slate-400 hover:border-[var(--ns-primary)]'
                     }`}
                 >
                   {statusLabels[st]}
@@ -541,9 +582,9 @@ export default function AdminIsland() {
             <select
               value={branchFilter}
               onChange={(e) => setBranchFilter(e.target.value)}
-              className="ns-input w-48 py-1.5 text-xs"
+              className="ns-input w-full py-1.5 text-xs sm:w-48"
             >
-              <option value="">TODAS LAS SUCURSALES</option>
+              <option value="">Todas las sedes</option>
               {branches.map((b) => (
                 <option key={b.id} value={b.id}>
                   {b.code} · {b.name}
@@ -552,25 +593,25 @@ export default function AdminIsland() {
             </select>
           </div>
 
-          <div className="divide-y divide-white/10 text-sm">
+          <div className="divide-y divide-[var(--ns-border)] text-sm">
             {filteredShipments.map((s) => (
               <div
                 key={s.id}
                 className="grid items-center gap-3 py-3.5 xl:grid-cols-[110px_1.2fr_1fr_130px_150px_auto]"
               >
                 <div>
-                  <span className="display-heading text-2xl text-[#FFB800]">
+                  <span className="text-base font-bold tabular-nums text-[var(--ns-primary)]">
                     #{s.guideNumber}
                   </span>
-                  <span className="block text-[11px] font-bold text-slate-400">
+                  <span className="block text-[11px] font-medium text-slate-400">
                     {s.originBranch?.code} → {s.destinationBranch?.code}
                   </span>
                 </div>
 
                 <div>
-                  <p className="font-bold uppercase">{s.consignee.fullName}</p>
-                  <p className="text-xs text-slate-500">
-                    DE: {s.sender.fullName} · CI: {s.consignee.ciNit ?? 'S/N'}
+                  <p className="font-semibold">{s.consignee.fullName}</p>
+                  <p className="text-xs text-slate-400">
+                    De: {s.sender.fullName} · C.I. {s.consignee.ciNit ?? 'S/N'}
                   </p>
                 </div>
 
@@ -636,14 +677,21 @@ export default function AdminIsland() {
                   </button>
                   <button
                     className={dangerBtn}
-                    onClick={() => {
-                      if (window.confirm(`¿Eliminar guía #${s.guideNumber}?`)) {
-                        void act(
-                          () => deleteAdminShipment(s.id),
-                          `GUÍA #${s.guideNumber} ELIMINADA.`,
-                        );
-                      }
-                    }}
+                    onClick={() =>
+                      setDialog({
+                        mode: 'confirm',
+                        eyebrow: 'Eliminar encomienda',
+                        title: `¿Eliminar guía #${s.guideNumber}?`,
+                        description: 'Esta acción eliminará la guía y su registro del panel administrativo.',
+                        danger: true,
+                        confirmLabel: 'Sí, eliminar guía →',
+                        onConfirm: () =>
+                          act(
+                            () => deleteAdminShipment(s.id),
+                            `Guía #${s.guideNumber} eliminada correctamente.`,
+                          ),
+                      })
+                    }
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
@@ -656,16 +704,34 @@ export default function AdminIsland() {
 
       {/* TAB 2: USUARIOS Y PERMISOS */}
       {tab === 'usuarios' && (
-        <section className="animate-fade-in border border-white/10 bg-[#0d0f14] p-5">
+        <section className="ns-panel animate-fade-in p-4 sm:p-5">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-4">
+            <div>
+              <p className="eyebrow">Control de accesos</p>
+              <p className="text-xs text-slate-400">
+                Asigna permisos granulares, promociones, bajas o eliminaciones desde el módulo dedicado.
+              </p>
+            </div>
+            <a href="/sucursal/personal" className="ns-btn-outline px-4 py-2 text-xs">
+              <span>Abrir Personal y Permisos →</span>
+            </a>
+          </div>
           <div className="divide-y divide-white/10 text-sm">
             {filteredUsers.map((user) => (
               <div
                 key={user.id}
-                className="grid items-center gap-3 py-3.5 xl:grid-cols-[1.3fr_110px_1fr_1fr_auto]"
+                className="grid items-center gap-3 py-3.5 xl:grid-cols-[1.4fr_110px_1fr_1fr_auto]"
               >
-                <div>
-                  <p className="font-bold uppercase">{user.fullName}</p>
-                  <p className="text-xs text-slate-500">C.I. {user.ci}</p>
+                <div className="flex items-center gap-3">
+                  <AvatarBadge
+                    name={user.fullName}
+                    avatarUrl={user.avatarUrl}
+                    size="sm"
+                  />
+                  <div className="min-w-0">
+                    <p className="truncate font-bold uppercase">{user.fullName}</p>
+                    <p className="text-xs text-slate-500">C.I. {user.ci}</p>
+                  </div>
                 </div>
 
                 <span
@@ -727,17 +793,25 @@ export default function AdminIsland() {
                   <button
                     className={iconBtn}
                     title="Cambiar contraseña"
-                    onClick={() => {
-                      const password = window.prompt(
-                        `Nueva contraseña para ${user.fullName} (8+ caracteres):`,
-                      );
-                      if (password) {
-                        void act(
-                          () => updateUser(user.id, { password }),
-                          'CLAVE ACTUALIZADA.',
-                        );
-                      }
-                    }}
+                    onClick={() =>
+                      setDialog({
+                        mode: 'prompt',
+                        eyebrow: 'Seguridad de cuenta',
+                        title: `Cambiar clave de ${user.fullName}`,
+                        description: `C.I. ${user.ci}. La nueva contraseña debe tener al menos 8 caracteres.`,
+                        inputLabel: 'Nueva contraseña',
+                        inputPlaceholder: 'Mínimo 8 caracteres',
+                        inputType: 'password',
+                        minLength: 8,
+                        required: true,
+                        confirmLabel: 'Actualizar contraseña →',
+                        onConfirm: (password) =>
+                          act(
+                            () => updateUser(user.id, { password }),
+                            `Contraseña de ${user.fullName} actualizada.`,
+                          ),
+                      })
+                    }
                   >
                     <KeyRound className="h-3.5 w-3.5" />
                   </button>
@@ -760,11 +834,18 @@ export default function AdminIsland() {
                   {me?.id !== user.id && (
                     <button
                       className={dangerBtn}
-                      onClick={() => {
-                        if (window.confirm(`¿Eliminar a ${user.fullName}?`)) {
-                          void act(() => deleteUser(user.id), 'USUARIO ELIMINADO.');
-                        }
-                      }}
+                      onClick={() =>
+                        setDialog({
+                          mode: 'confirm',
+                          eyebrow: 'Eliminar usuario',
+                          title: `¿Eliminar a ${user.fullName}?`,
+                          description: `Se eliminará o desactivará el acceso para el C.I. ${user.ci}.`,
+                          danger: true,
+                          confirmLabel: 'Confirmar eliminación →',
+                          onConfirm: () =>
+                            act(() => deleteUser(user.id), `Usuario ${user.fullName} procesado correctamente.`),
+                        })
+                      }
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
@@ -782,7 +863,7 @@ export default function AdminIsland() {
           {filteredBranches.map((branch) => (
             <div
               key={branch.id}
-              className="card-interactive flex flex-col justify-between border border-white/10 bg-[#0d0f14] p-5"
+              className="ns-panel card-interactive flex flex-col justify-between p-5"
             >
               <div>
                 <div className="flex items-center justify-between">
@@ -833,11 +914,17 @@ export default function AdminIsland() {
                 </button>
                 <button
                   className={dangerBtn}
-                  onClick={() => {
-                    if (window.confirm(`¿Eliminar ${branch.name}?`)) {
-                      void act(() => deleteBranch(branch.id), 'SUCURSAL PROCESADA.');
-                    }
-                  }}
+                  onClick={() =>
+                    setDialog({
+                      mode: 'confirm',
+                      eyebrow: 'Eliminar sucursal',
+                      title: `¿Eliminar ${branch.name}?`,
+                      description: `Código ${branch.code} (${branch.department}). Si tiene guías asociadas se mantendrá desactivada.`,
+                      danger: true,
+                      confirmLabel: 'Confirmar →',
+                      onConfirm: () => act(() => deleteBranch(branch.id), `Sucursal ${branch.name} procesada.`),
+                    })
+                  }
                 >
                   <Trash2 className="h-3.5 w-3.5" />
                 </button>
@@ -853,7 +940,7 @@ export default function AdminIsland() {
           {filteredRoutes.map((route) => (
             <div
               key={route.id}
-              className="card-interactive flex flex-col justify-between border border-white/10 bg-[#0d0f14] p-5"
+              className="ns-panel card-interactive flex flex-col justify-between p-5"
             >
               <div>
                 <div className="flex items-center justify-between">
@@ -914,11 +1001,17 @@ export default function AdminIsland() {
                 </button>
                 <button
                   className={dangerBtn}
-                  onClick={() => {
-                    if (window.confirm('¿Eliminar ruta?')) {
-                      void act(() => deleteRoute(route.id), 'RUTA ELIMINADA.');
-                    }
-                  }}
+                  onClick={() =>
+                    setDialog({
+                      mode: 'confirm',
+                      eyebrow: 'Eliminar ruta',
+                      title: `¿Eliminar ruta ${route.originBranch?.code ?? ''} → ${route.destinationBranch?.code ?? ''}?`,
+                      description: 'Las encomiendas anteriores conservarán su histórico.',
+                      danger: true,
+                      confirmLabel: 'Sí, eliminar ruta →',
+                      onConfirm: () => act(() => deleteRoute(route.id), 'Ruta eliminada correctamente.'),
+                    })
+                  }
                 >
                   <Trash2 className="h-3.5 w-3.5" />
                 </button>
@@ -930,7 +1023,7 @@ export default function AdminIsland() {
 
       {/* TAB 5: CLIENTES */}
       {tab === 'clientes' && (
-        <section className="animate-fade-in border border-white/10 bg-[#0d0f14] p-5">
+        <section className="ns-panel animate-fade-in p-5">
           <div className="divide-y divide-white/10 text-sm">
             {filteredCustomers.map((customer) => (
               <div
@@ -973,14 +1066,17 @@ export default function AdminIsland() {
                   </button>
                   <button
                     className={dangerBtn}
-                    onClick={() => {
-                      if (window.confirm(`¿Eliminar ${customer.fullName}?`)) {
-                        void act(
-                          () => deleteCustomer(customer.id),
-                          'CLIENTE ELIMINADO.',
-                        );
-                      }
-                    }}
+                    onClick={() =>
+                      setDialog({
+                        mode: 'confirm',
+                        eyebrow: 'Eliminar cliente',
+                        title: `¿Eliminar a ${customer.fullName}?`,
+                        description: 'Se removerá el cliente si no registra guías históricas en el sistema.',
+                        danger: true,
+                        confirmLabel: 'Confirmar eliminación →',
+                        onConfirm: () => act(() => deleteCustomer(customer.id), 'Cliente eliminado correctamente.'),
+                      })
+                    }
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
@@ -1034,6 +1130,7 @@ export default function AdminIsland() {
             {/* FORMULARIO SLIDE-OVER: ENCOMIENDA */}
             {editingShipment && (
               <form
+                noValidate
                 className="mt-6 space-y-4"
                 onSubmit={(e) => {
                   e.preventDefault();
@@ -1204,21 +1301,31 @@ export default function AdminIsland() {
             {/* FORMULARIO SLIDE-OVER: USUARIOS */}
             {!editingShipment && tab === 'usuarios' && (
               <form
+                noValidate
                 className="mt-6 space-y-4"
                 onSubmit={(e) => {
                   e.preventDefault();
+                  const targetCi = (editingUser ? editingUser.ci : userForm.ci).trim();
+                  if (targetCi.length < 6) {
+                    setMessage('El C.I. debe tener al menos 6 caracteres.');
+                    return;
+                  }
                   if (editingUser) {
                     void act(async () => {
                       await updateUser(editingUser.id, {
                         fullName: editingUser.fullName,
-                        ci: editingUser.ci,
+                        ci: targetCi,
                         branchId: editingUser.branchId,
                         role: editingUser.role,
                       });
-                    }, 'USUARIO ACTUALIZADO.');
+                    }, 'Usuario actualizado correctamente.');
                   } else {
+                    if (userForm.password.length < 8) {
+                      setMessage('La contraseña debe tener al menos 8 caracteres.');
+                      return;
+                    }
                     void act(async () => {
-                      await createUser(userForm);
+                      await createUser({ ...userForm, ci: targetCi });
                       setUserForm({
                         branchId: '',
                         fullName: '',
@@ -1318,6 +1425,7 @@ export default function AdminIsland() {
             {/* FORMULARIO SLIDE-OVER: SUCURSALES */}
             {!editingShipment && tab === 'sucursales' && (
               <form
+                noValidate
                 className="mt-6 space-y-4"
                 onSubmit={(e) => {
                   e.preventDefault();
@@ -1447,6 +1555,7 @@ export default function AdminIsland() {
             {/* FORMULARIO SLIDE-OVER: RUTAS */}
             {!editingShipment && tab === 'rutas' && (
               <form
+                noValidate
                 className="mt-6 space-y-4"
                 onSubmit={(e) => {
                   e.preventDefault();
@@ -1623,9 +1732,20 @@ export default function AdminIsland() {
             {/* FORMULARIO SLIDE-OVER: CLIENTES */}
             {!editingShipment && tab === 'clientes' && (
               <form
+                noValidate
                 className="mt-6 space-y-4"
                 onSubmit={(e) => {
                   e.preventDefault();
+                  const activeCi = (editingCustomer ? editingCustomer.ciNit : customerForm.ciNit)?.trim() ?? '';
+                  const activePhone = (editingCustomer ? editingCustomer.phone : customerForm.phone)?.replace(/\D/g, '') ?? '';
+                  if (activeCi && activeCi.length < 6) {
+                    setMessage('El C.I. / NIT del cliente debe tener al menos 6 caracteres.');
+                    return;
+                  }
+                  if (activePhone && activePhone.length < 8) {
+                    setMessage('El número de teléfono del cliente debe tener al menos 8 dígitos.');
+                    return;
+                  }
                   if (editingCustomer) {
                     void act(async () => {
                       await updateCustomer(editingCustomer.id, {
@@ -1773,6 +1893,7 @@ export default function AdminIsland() {
           </aside>
         </>
       )}
+      <ActionDialog config={dialog} onClose={() => setDialog(null)} />
     </div>
   );
 }
