@@ -1,0 +1,22 @@
+---
+interface Props {
+  /** Muestra la leyenda «Transportadora» bajo el nombre. */
+  subtitle?: boolean;
+  /** Oculta el texto y deja solo el emblema (barras laterales colapsadas). */
+  iconOnly?: boolean;
+  href?: string;
+  class?: string;
+}
+
+const { subtitle = true, iconOnly = false, href = '/', class: extra = '' } = Astro.props;
+---
+
+<a href={href} class:list={['brand-lockup', extra]} aria-label="NORTHSTAR Transportadora, ir al inicio">
+  <img src="/brand/northstar-globe.png" alt="" class="brand-globe" width="40" height="40" decoding="async" />
+  {!iconOnly && (
+    <span class="brand-text">
+      <span class="brand-name">NORTHSTAR</span>
+      {subtitle && <span class="brand-sub">Transportadora</span>}
+    </span>
+  )}
+</a>
