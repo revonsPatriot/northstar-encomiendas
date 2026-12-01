@@ -63,7 +63,14 @@ export default function PublicTrackingIsland() {
 
   async function track(rawGuide: string) {
     const value = rawGuide.trim();
-    if (!value) return;
+    if (!value) {
+      setMessage('Ingresa un número de guía para consultar su estado.');
+      return;
+    }
+    if (!/^[0-9]{1,12}$/.test(value)) {
+      setMessage('El número de guía solo debe contener dígitos (por ejemplo, 004154).');
+      return;
+    }
     setLoading(true);
     setMessage('');
     setShipment(null);
@@ -88,11 +95,13 @@ export default function PublicTrackingIsland() {
   async function copyLink() {
     if (!shipment) return;
     try {
-      await navigator.clipboard.writeText(`${window.location.origin}/?guia=${shipment.guideNumber}`);
+      await navigator.clipboard.writeText(
+        `${window.location.origin}/rastreo?guia=${shipment.guideNumber}`,
+      );
       setCopied(true);
       window.setTimeout(() => setCopied(false), 1800);
     } catch {
-      /* el navegador puede bloquear el portapapeles */
+      setMessage('No se pudo copiar el enlace. Puedes consultar esta guía desde la página de rastreo.');
     }
   }
 
@@ -111,6 +120,7 @@ export default function PublicTrackingIsland() {
       </div>
 
       <form
+        noValidate
         onSubmit={(event) => {
           event.preventDefault();
           void track(guide);
@@ -120,9 +130,7 @@ export default function PublicTrackingIsland() {
         <input
           value={guide}
           onChange={(event) => setGuide(event.target.value)}
-          required
           inputMode="numeric"
-          pattern="[0-9]{1,12}"
           aria-label="Número de guía"
           placeholder="Número de guía"
           className="ns-input flex-1 py-3.5 text-lg font-bold tracking-wider"
@@ -196,7 +204,7 @@ export default function PublicTrackingIsland() {
                   <div key={step} className="space-y-1.5">
                     <div className="h-1.5 w-full overflow-hidden bg-white/10">
                       <div
-                        className={`bar-grow-x h-full ${active ? 'bg-gradient-to-r from-[#0077ff] to-[#8b5cf6]' : ''}`}
+                        className={`bar-grow-x h-full ${active ? 'bg-gradient-to-r from-[#0077ff] to-[#cbd5e1]' : ''}`}
                         style={{ animationDelay: `${idx * 140}ms`, width: active ? '100%' : '0%' }}
                       />
                     </div>
@@ -220,7 +228,7 @@ export default function PublicTrackingIsland() {
               </div>
             </div>
             <div className="flex items-center gap-2.5">
-              <UserCheck className="h-4 w-4 shrink-0 text-[#8b5cf6]" />
+              <UserCheck className="h-4 w-4 shrink-0 text-[#94a3b8]" />
               <div>
                 <span className="block text-[10px] uppercase text-slate-500">Recibe</span>
                 <strong className="uppercase">{shipment.consigneeName}</strong>
