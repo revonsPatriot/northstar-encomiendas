@@ -26,9 +26,6 @@ import type {
   ShipmentStatus,
 } from '../../../../shared/types/shipment.types';
 import { getSessionUser } from '../../services/api-client';
-import ActionDialog, { type ActionDialogConfig } from '../ui/ActionDialog';
-import AvatarBadge from '../ui/AvatarBadge';
-import { LoadingBlock } from '../ui/Spinner';
 import ReportsPanel from './ReportsPanel';
 import {
   createBranch,
@@ -59,9 +56,9 @@ import {
 
 const input = 'ns-input';
 const iconBtn =
-  'btn-tactile inline-flex items-center gap-1.5 rounded-lg border border-[var(--ns-border)] bg-[var(--ns-surface-alt)] px-2.5 py-1.5 text-xs font-bold uppercase transition hover:border-[var(--ns-primary)] hover:text-[var(--ns-primary)] disabled:opacity-40';
+  'btn-tactile inline-flex items-center gap-1.5 border border-white/15 bg-[#060709] px-2.5 py-1.5 text-xs font-bold uppercase hover:border-[#FFB800] hover:text-[#FFB800] disabled:opacity-40';
 const dangerBtn =
-  'btn-tactile inline-flex items-center gap-1.5 rounded-lg border border-red-500/35 bg-red-950/20 px-2.5 py-1.5 text-xs font-bold uppercase text-red-400 transition hover:border-red-400 disabled:opacity-40';
+  'btn-tactile inline-flex items-center gap-1.5 border border-red-500/35 bg-[#060709] px-2.5 py-1.5 text-xs font-bold uppercase text-red-300 hover:border-red-400 disabled:opacity-40';
 
 const roles: Array<{ value: AdminUser['role']; label: string }> = [
   { value: 'OPERADOR', label: 'OPERADOR' },
@@ -84,6 +81,40 @@ const paymentLabels: Record<PaymentType, string> = {
 };
 
 type Tab = 'encomiendas' | 'usuarios' | 'sucursales' | 'rutas' | 'clientes' | 'reportes';
+
+const moduleDescriptions: Record<Tab, string> = {
+  encomiendas: 'Consulta estados, pagos y recorridos de toda la red.',
+  usuarios: 'Administra accesos, roles y asignaciones por sucursal.',
+  sucursales: 'Mantén actualizado el directorio de oficinas y cobertura.',
+  rutas: 'Configura tarifas y tiempos estimados entre sucursales.',
+  clientes: 'Gestiona perfiles, contactos y cuentas corporativas.',
+  reportes: 'Analiza volumen, ingresos y operación por periodo.',
+};
+
+function AdminEmptyState({
+  title,
+  description,
+  actionLabel,
+  onAction,
+}: {
+  title: string;
+  description: string;
+  actionLabel?: string;
+  onAction?: () => void;
+}) {
+  return (
+    <div className="admin-empty-state col-span-full">
+      <Package className="h-8 w-8" aria-hidden="true" />
+      <h3 className="font-bold">{title}</h3>
+      <p className="mt-1 max-w-md text-sm text-slate-500">{description}</p>
+      {actionLabel && onAction && (
+        <button type="button" onClick={onAction} className="ns-btn-outline mt-4 px-4 py-2 text-xs">
+          {actionLabel}
+        </button>
+      )}
+    </div>
+  );
+}
 
 export default function AdminIsland() {
   const me = getSessionUser<{ id: string; role: string }>();
@@ -155,7 +186,6 @@ export default function AdminIsland() {
   const [editingCustomer, setEditingCustomer] = useState<AdminCustomer | null>(
     null,
   );
-  const [dialog, setDialog] = useState<ActionDialogConfig | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -213,17 +243,15 @@ export default function AdminIsland() {
 
   const filteredUsers = useMemo(
     () =>
-      users.filter((u) => {
-        if (branchFilter && u.branchId !== branchFilter) return false;
-        if (!q) return true;
-        return (
-          u.fullName.toLowerCase().includes(q) ||
-          u.ci.toLowerCase().includes(q) ||
-          u.branch.name.toLowerCase().includes(q) ||
-          u.branch.code.toLowerCase().includes(q)
-        );
-      }),
-    [users, branchFilter, q],
+      !q
+        ? users
+        : users.filter(
+          (u) =>
+            u.fullName.toLowerCase().includes(q) ||
+            u.ci.toLowerCase().includes(q) ||
+            u.branch.name.toLowerCase().includes(q),
+        ),
+    [users, q],
   );
 
   const filteredBranches = useMemo(
@@ -241,20 +269,14 @@ export default function AdminIsland() {
 
   const filteredRoutes = useMemo(
     () =>
-      routes.filter((r) => {
-        if (
-          branchFilter &&
-          r.originBranchId !== branchFilter &&
-          r.destinationBranchId !== branchFilter
-        ) {
-          return false;
-        }
-        if (!q) return true;
-        return `${r.originBranch?.name} ${r.destinationBranch?.name} ${r.originBranch?.code} ${r.destinationBranch?.code}`
-          .toLowerCase()
-          .includes(q);
-      }),
-    [routes, branchFilter, q],
+      !q
+        ? routes
+        : routes.filter((r) =>
+          `${r.originBranch?.name} ${r.destinationBranch?.name} ${r.originBranch?.code} ${r.destinationBranch?.code}`
+            .toLowerCase()
+            .includes(q),
+        ),
+    [routes, q],
   );
 
   const filteredCustomers = useMemo(
@@ -346,77 +368,91 @@ export default function AdminIsland() {
         Icon: FileText,
       },
     ];
+  const activeTab = tabs.find((item) => item.id === tab);
+  const activeCount = activeTab?.count ?? 0;
+  const isInitialLoading = loading && !overview;
 
   return (
-    <div className="animate-fade-up space-y-6">
-      {loading && !overview && <LoadingBlock label="Cargando control central…" />}
+    <div className="admin-workspace animate-fade-up space-y-6">
+      <section className="admin-heading flex flex-wrap items-end justify-between gap-5 p-6 md:p-8">
+        <div>
+          <p className="eyebrow">NORTHSTAR · OPERACIONES</p>
+          <h2 className="display-heading mt-2 text-3xl md:text-4xl">
+            Centro de operaciones
+          </h2>
+          <p className="mt-2 max-w-2xl text-sm text-slate-500 md:text-base">
+            {moduleDescriptions[tab]}
+          </p>
+        </div>
+        <div className="flex items-center gap-3 rounded-xl border border-white/10 bg-white/5 px-4 py-3">
+          <span className="live-dot" aria-hidden="true" />
+          <div>
+            <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+              {activeTab?.label ?? 'MÓDULO'}
+            </p>
+            <p className="text-sm font-bold">
+              {activeCount.toLocaleString('es-BO')} registros
+            </p>
+          </div>
+        </div>
+      </section>
+
       {/* Telemetría Global con Iconos Hexagonales y Barra de Flujo en Tiempo Real */}
       {overview && (
         <section className="no-print space-y-4">
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-6">
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 2xl:grid-cols-6">
             {[
-              [Package, 'GUÍAS EN RED', String(overview.totalShipments), 'hex-badge', 'from-[#0077ff] to-[#38bdf8]'],
-              [Wallet, 'FACTURADO', `BS ${overview.totalBilled.toFixed(0)}`, 'hex-badge hex-badge-emerald', 'from-emerald-500 to-teal-400'],
+              [Package, 'GUÍAS EN RED', String(overview.totalShipments)],
+              [Wallet, 'FACTURADO', `BS ${overview.totalBilled.toFixed(0)}`],
               [
                 CheckCircle2,
                 'COBRO ORIGEN',
                 `BS ${overview.collectedOrigin.toFixed(0)}`,
-                'hex-badge hex-badge-cyan',
-                'from-cyan-500 to-sky-400',
               ],
               [
                 Truck,
                 'COBRO DESTINO',
                 `BS ${overview.collectedDestination.toFixed(0)}`,
-                'hex-badge hex-badge-amber',
-                'from-amber-500 to-orange-400',
               ],
               [
                 RouteIcon,
                 'OFICINAS / RUTAS',
                 `${overview.activeBranches} / ${overview.activeRoutes}`,
-                'hex-badge',
-                'from-[#0077ff] to-[#94a3b8]',
               ],
               [
                 Users,
                 'EQUIPO / CLIENTES',
                 `${overview.activeUsers} / ${overview.totalCustomers}`,
-                'hex-badge hex-badge-silver',
-                'from-[#94a3b8] to-[#cbd5e1]',
               ],
-            ].map(([Icon, label, val, badgeClass, barClass], idx) => {
+            ].map(([Icon, label, val], idx) => {
               const Comp = Icon as typeof Package;
               return (
                 <div
                   key={String(label)}
-                  style={{ animationDelay: `${idx * 55}ms` }}
-                  className="animate-fade-up card-interactive ns-panel flex flex-col justify-between p-4"
+                  style={{ animationDelay: `${idx * 40}ms` }}
+                  className="admin-stat animate-fade-up flex items-center justify-between p-5"
                 >
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="min-w-0">
-                      <p className="eyebrow truncate">{String(label)}</p>
-                      <p className="ns-kpi-value mt-1 truncate">{String(val)}</p>
-                    </div>
-                    <span className={`${String(badgeClass)} shrink-0`}>
-                      <Comp className="h-4 w-4" />
-                    </span>
+                  <div>
+                    <p className="eyebrow">{String(label)}</p>
+                    <p className="display-heading mt-1 text-3xl">{String(val)}</p>
                   </div>
-                  <div className={`mt-3 h-1 w-full rounded-full bg-gradient-to-r ${String(barClass)} opacity-75`} />
+                  <span className="hex-badge">
+                    <Comp className="h-4 w-4" />
+                  </span>
                 </div>
               );
             })}
           </div>
 
-          <div className="ns-panel grid grid-cols-2 gap-4 p-4 sm:grid-cols-4">
+          <div className="admin-flow grid grid-cols-2 gap-3 p-4 sm:grid-cols-4">
             {(
               [
-                ['REGISTRADO', '1. En origen', 'bg-sky-400', 'text-sky-400'],
-                ['EN_TRANSITO', '2. En ruta', 'bg-[var(--ns-primary)]', 'text-[var(--ns-primary)]'],
-                ['EN_SUCURSAL_DESTINO', '3. En destino', 'bg-amber-400', 'text-amber-400'],
-                ['ENTREGADO', '4. Entregadas', 'bg-emerald-500', 'text-emerald-500'],
+                ['REGISTRADO', '1. EN ORIGEN'],
+                ['EN_TRANSITO', '2. EN RUTA'],
+                ['EN_SUCURSAL_DESTINO', '3. EN DESTINO'],
+                ['ENTREGADO', '4. ENTREGADAS'],
               ] as const
-            ).map(([st, label, barColor, textColor]) => {
+            ).map(([st, label]) => {
               const count = overview.statusCounts[st] ?? 0;
               const pct =
                 overview.totalShipments > 0
@@ -430,17 +466,17 @@ export default function AdminIsland() {
                     setTab('encomiendas');
                     setStatusFilter(statusFilter === st ? '' : st);
                   }}
-                  className="group rounded-lg p-1 text-left transition hover:translate-y-[-1px]"
+                  className="text-left"
                 >
-                  <div className="flex items-center justify-between text-xs font-semibold">
-                    <span className="text-slate-400 transition group-hover:text-[var(--ns-text)]">{label}</span>
-                    <span className={`tabular-nums ${textColor}`}>
+                  <div className="flex items-center justify-between text-xs font-bold uppercase">
+                    <span className="text-slate-400">{label}</span>
+                    <span className="text-[#0077ff]">
                       {count} ({pct}%)
                     </span>
                   </div>
-                  <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-[var(--ns-surface-alt)]">
+                  <div className="mt-1.5 h-1.5 w-full bg-white/10">
                     <div
-                      className={`bar-grow-x h-full rounded-full ${barColor} transition-all duration-500`}
+                      className="h-full bg-[#0077ff] transition-all duration-500"
                       style={{ width: `${Math.max(pct, count > 0 ? 8 : 0)}%` }}
                     />
                   </div>
@@ -451,9 +487,9 @@ export default function AdminIsland() {
         </section>
       )}
 
-      {/* Barra de pestañas con iconos + Buscador */}
-      <div className="no-print ns-panel flex flex-wrap items-center justify-between gap-3 p-3.5">
-        <div className="flex w-full gap-1.5 overflow-x-auto pb-1 sm:w-auto sm:flex-wrap sm:overflow-visible sm:pb-0" role="tablist">
+      {/* Barra de pestañas con iconos + Buscador + Botón Slidebar Drawer */}
+      <div className="no-print admin-toolbar flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-4">
+        <div className="admin-tabs flex flex-wrap gap-1.5" role="tablist" aria-label="Módulos administrativos">
           {tabs.map(({ id, label, count, Icon }) => (
             <button
               key={id}
@@ -464,15 +500,15 @@ export default function AdminIsland() {
                 setSearch('');
                 closeDrawer();
               }}
-              className={`btn-tactile flex shrink-0 items-center gap-2 rounded-lg border px-3 py-2 text-xs font-semibold transition ${tab === id
-                ? 'border-[var(--ns-primary)] bg-[var(--ns-primary)] text-[var(--ns-primary-fg)]'
-                : 'border-transparent bg-[var(--ns-surface-alt)] text-slate-400 hover:border-[var(--ns-border-strong)] hover:text-[var(--ns-text)]'
+              className={`btn-tactile flex items-center gap-2 border px-4 py-2.5 text-xs font-extrabold uppercase tracking-wider ${tab === id
+                ? 'border-[#0077ff] bg-[#0077ff] text-white'
+                : 'border-white/15 bg-[#0d0f14] text-slate-300 hover:border-[#0077ff]'
                 }`}
             >
               <Icon className="h-3.5 w-3.5" />
               <span>{label}</span>
               <span
-                className={`rounded-full px-1.5 py-0.5 text-[10px] tabular-nums ${tab === id ? 'bg-white/20 text-white' : 'bg-black/10'
+                className={`px-1.5 py-0.5 text-[10px] ${tab === id ? 'bg-white/20 text-white' : 'bg-white/10'
                   }`}
               >
                 {count}
@@ -481,97 +517,101 @@ export default function AdminIsland() {
           ))}
         </div>
 
-        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+        <div className="flex flex-wrap items-center gap-2">
           {tab !== 'reportes' && (
-            <>
-              {(tab === 'encomiendas' || tab === 'usuarios' || tab === 'rutas') && (
-                <select
-                  value={branchFilter}
-                  onChange={(e) => setBranchFilter(e.target.value)}
-                  aria-label="Filtrar por sede"
-                  className="ns-input w-full py-2 text-xs sm:w-48"
+            <div className="relative">
+              <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-500" />
+              <input
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                aria-label={`Buscar en ${activeTab?.label.toLowerCase() ?? 'el módulo'}`}
+                placeholder="Buscar..."
+                className="ns-input w-52 py-2 pl-9 pr-9 text-xs"
+              />
+              {search && (
+                <button
+                  type="button"
+                  onClick={() => setSearch('')}
+                  aria-label="Limpiar búsqueda"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1 text-slate-500 transition hover:bg-white/10 hover:text-current"
                 >
-                  <option value="">Todas las sedes</option>
-                  {branches.map((b) => (
-                    <option key={b.id} value={b.id}>
-                      {b.code} · {b.name}
-                    </option>
-                  ))}
-                </select>
+                  <X className="h-3.5 w-3.5" />
+                </button>
               )}
-              <div className="relative flex-1 sm:flex-none">
-                <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
-                <input
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  placeholder="Buscar…"
-                  className="ns-input w-full py-2 pl-9 text-xs sm:w-48"
-                />
-              </div>
-            </>
+            </div>
           )}
 
           <button
             type="button"
             onClick={() => void load()}
-            className={iconBtn}
+            className={`${iconBtn} admin-action-btn`}
+            aria-label={loading ? 'Actualizando datos' : 'Actualizar datos'}
+            disabled={loading}
             title="Sincronizar con PostgreSQL"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
           </button>
 
           {tab === 'reportes' ? null : tab === 'encomiendas' ? (
-            <a href="/panel/nueva-encomienda" className="ns-btn-primary py-2 px-4 text-xs">
-              <Plus className="h-3.5 w-3.5" />
-              <span>Emitir guía</span>
+            <a href="/sucursal/registrar" className="ns-btn-primary py-2 px-4">
+              <Plus className="h-4 w-4" />
+              <span>EMITIR GUÍA</span>
             </a>
           ) : (
             <button
               type="button"
               onClick={openNewDrawer}
-              className="ns-btn-primary py-2 px-4 text-xs"
+              className="ns-btn-primary py-2 px-4"
             >
-              <Plus className="h-3.5 w-3.5" />
-              <span>Nuevo</span>
+              <Plus className="h-4 w-4" />
+              <span>NUEVO</span>
             </button>
           )}
         </div>
       </div>
 
       {message && (
-        <p className="animate-fade-in rounded-xl border border-red-500/30 bg-red-950/30 p-3 text-xs font-semibold text-red-300">
+        <p role="alert" aria-live="assertive" className="animate-fade-in border border-red-500/30 bg-red-950/30 p-3 text-xs font-bold uppercase text-red-300">
           {message}
         </p>
       )}
       {notice && (
-        <p className="animate-fade-in rounded-xl border border-emerald-500/30 bg-emerald-950/30 p-3 text-xs font-semibold text-emerald-300">
+        <p role="status" aria-live="polite" className="animate-fade-in border border-emerald-500/30 bg-emerald-950/30 p-3 text-xs font-bold uppercase text-emerald-300">
           {notice}
         </p>
       )}
 
+      {isInitialLoading && (
+        <section className="admin-module grid gap-3 p-5 sm:grid-cols-2 xl:grid-cols-3" aria-label="Cargando datos administrativos" aria-busy="true">
+          {Array.from({ length: 6 }, (_, index) => (
+            <div key={index} className="skeleton h-24 rounded-xl" />
+          ))}
+        </section>
+      )}
+
       {/* TAB 1: CONTROL GLOBAL DE ENCOMIENDAS */}
-      {tab === 'encomiendas' && (
-        <section className="ns-panel animate-fade-in p-5">
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-[var(--ns-border)] pb-4">
-            <div className="flex flex-wrap gap-1.5">
+      {!isInitialLoading && tab === 'encomiendas' && (
+        <section className="admin-module animate-fade-in p-4 md:p-5">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-4">
+            <div className="flex flex-wrap gap-2">
               <button
                 type="button"
                 onClick={() => setStatusFilter('')}
-                className={`btn-tactile rounded-full border px-3 py-1.5 text-xs font-semibold transition ${statusFilter === ''
-                  ? 'border-[var(--ns-primary)] bg-[var(--ns-primary)] text-[var(--ns-primary-fg)]'
-                  : 'border-[var(--ns-border)] text-slate-400 hover:border-[var(--ns-primary)]'
+                className={`btn-tactile border px-3 py-1.5 text-xs font-bold uppercase ${statusFilter === ''
+                  ? 'border-[#FFB800] bg-[#FFB800] text-black'
+                  : 'border-white/15 text-slate-400'
                   }`}
               >
-                Todos
+                TODOS
               </button>
               {(Object.keys(statusLabels) as ShipmentStatus[]).map((st) => (
                 <button
                   key={st}
                   type="button"
                   onClick={() => setStatusFilter(st)}
-                  className={`btn-tactile rounded-full border px-3 py-1.5 text-xs font-semibold transition ${statusFilter === st
-                    ? 'border-[var(--ns-primary)] bg-[var(--ns-primary)] text-[var(--ns-primary-fg)]'
-                    : 'border-[var(--ns-border)] text-slate-400 hover:border-[var(--ns-primary)]'
+                  className={`btn-tactile border px-3 py-1.5 text-xs font-bold uppercase ${statusFilter === st
+                    ? 'border-[#FFB800] bg-[#FFB800] text-black'
+                    : 'border-white/15 text-slate-400'
                     }`}
                 >
                   {statusLabels[st]}
@@ -582,9 +622,9 @@ export default function AdminIsland() {
             <select
               value={branchFilter}
               onChange={(e) => setBranchFilter(e.target.value)}
-              className="ns-input w-full py-1.5 text-xs sm:w-48"
+              className="ns-input w-48 py-1.5 text-xs"
             >
-              <option value="">Todas las sedes</option>
+              <option value="">TODAS LAS SUCURSALES</option>
               {branches.map((b) => (
                 <option key={b.id} value={b.id}>
                   {b.code} · {b.name}
@@ -593,25 +633,32 @@ export default function AdminIsland() {
             </select>
           </div>
 
-          <div className="divide-y divide-[var(--ns-border)] text-sm">
-            {filteredShipments.map((s) => (
+          <div className="divide-y divide-white/10 text-sm">
+            {filteredShipments.length === 0 ? (
+              <AdminEmptyState
+                title={q ? 'No encontramos encomiendas' : 'Aún no hay encomiendas'}
+                description={q ? 'Prueba con otro término o limpia la búsqueda.' : 'Las guías emitidas aparecerán aquí para su seguimiento y gestión.'}
+                actionLabel={q ? 'Limpiar búsqueda' : undefined}
+                onAction={q ? () => setSearch('') : undefined}
+              />
+            ) : filteredShipments.map((s) => (
               <div
                 key={s.id}
                 className="grid items-center gap-3 py-3.5 xl:grid-cols-[110px_1.2fr_1fr_130px_150px_auto]"
               >
                 <div>
-                  <span className="text-base font-bold tabular-nums text-[var(--ns-primary)]">
+                  <span className="display-heading text-2xl text-[#FFB800]">
                     #{s.guideNumber}
                   </span>
-                  <span className="block text-[11px] font-medium text-slate-400">
+                  <span className="block text-[11px] font-bold text-slate-400">
                     {s.originBranch?.code} → {s.destinationBranch?.code}
                   </span>
                 </div>
 
                 <div>
-                  <p className="font-semibold">{s.consignee.fullName}</p>
-                  <p className="text-xs text-slate-400">
-                    De: {s.sender.fullName} · C.I. {s.consignee.ciNit ?? 'S/N'}
+                  <p className="font-bold uppercase">{s.consignee.fullName}</p>
+                  <p className="text-xs text-slate-500">
+                    DE: {s.sender.fullName} · CI: {s.consignee.ciNit ?? 'S/N'}
                   </p>
                 </div>
 
@@ -677,21 +724,14 @@ export default function AdminIsland() {
                   </button>
                   <button
                     className={dangerBtn}
-                    onClick={() =>
-                      setDialog({
-                        mode: 'confirm',
-                        eyebrow: 'Eliminar encomienda',
-                        title: `¿Eliminar guía #${s.guideNumber}?`,
-                        description: 'Esta acción eliminará la guía y su registro del panel administrativo.',
-                        danger: true,
-                        confirmLabel: 'Sí, eliminar guía →',
-                        onConfirm: () =>
-                          act(
-                            () => deleteAdminShipment(s.id),
-                            `Guía #${s.guideNumber} eliminada correctamente.`,
-                          ),
-                      })
-                    }
+                    onClick={() => {
+                      if (window.confirm(`¿Eliminar guía #${s.guideNumber}?`)) {
+                        void act(
+                          () => deleteAdminShipment(s.id),
+                          `GUÍA #${s.guideNumber} ELIMINADA.`,
+                        );
+                      }
+                    }}
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
@@ -703,35 +743,24 @@ export default function AdminIsland() {
       )}
 
       {/* TAB 2: USUARIOS Y PERMISOS */}
-      {tab === 'usuarios' && (
-        <section className="ns-panel animate-fade-in p-4 sm:p-5">
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-4">
-            <div>
-              <p className="eyebrow">Control de accesos</p>
-              <p className="text-xs text-slate-400">
-                Asigna permisos granulares, promociones, bajas o eliminaciones desde el módulo dedicado.
-              </p>
-            </div>
-            <a href="/sucursal/personal" className="ns-btn-outline px-4 py-2 text-xs">
-              <span>Abrir Personal y Permisos →</span>
-            </a>
-          </div>
+      {!isInitialLoading && tab === 'usuarios' && (
+        <section className="admin-module animate-fade-in p-4 md:p-5">
           <div className="divide-y divide-white/10 text-sm">
-            {filteredUsers.map((user) => (
+            {filteredUsers.length === 0 ? (
+              <AdminEmptyState
+                title={q ? 'No encontramos personal' : 'Aún no hay usuarios'}
+                description={q ? 'Prueba con otro término o limpia la búsqueda.' : 'Agrega personal para habilitar el acceso a la operación.'}
+                actionLabel={q ? 'Limpiar búsqueda' : 'Agregar usuario'}
+                onAction={q ? () => setSearch('') : openNewDrawer}
+              />
+            ) : filteredUsers.map((user) => (
               <div
                 key={user.id}
-                className="grid items-center gap-3 py-3.5 xl:grid-cols-[1.4fr_110px_1fr_1fr_auto]"
+                className="grid items-center gap-3 py-3.5 xl:grid-cols-[1.3fr_110px_1fr_1fr_auto]"
               >
-                <div className="flex items-center gap-3">
-                  <AvatarBadge
-                    name={user.fullName}
-                    avatarUrl={user.avatarUrl}
-                    size="sm"
-                  />
-                  <div className="min-w-0">
-                    <p className="truncate font-bold uppercase">{user.fullName}</p>
-                    <p className="text-xs text-slate-500">C.I. {user.ci}</p>
-                  </div>
+                <div>
+                  <p className="font-bold uppercase">{user.fullName}</p>
+                  <p className="text-xs text-slate-500">C.I. {user.ci}</p>
                 </div>
 
                 <span
@@ -793,25 +822,17 @@ export default function AdminIsland() {
                   <button
                     className={iconBtn}
                     title="Cambiar contraseña"
-                    onClick={() =>
-                      setDialog({
-                        mode: 'prompt',
-                        eyebrow: 'Seguridad de cuenta',
-                        title: `Cambiar clave de ${user.fullName}`,
-                        description: `C.I. ${user.ci}. La nueva contraseña debe tener al menos 8 caracteres.`,
-                        inputLabel: 'Nueva contraseña',
-                        inputPlaceholder: 'Mínimo 8 caracteres',
-                        inputType: 'password',
-                        minLength: 8,
-                        required: true,
-                        confirmLabel: 'Actualizar contraseña →',
-                        onConfirm: (password) =>
-                          act(
-                            () => updateUser(user.id, { password }),
-                            `Contraseña de ${user.fullName} actualizada.`,
-                          ),
-                      })
-                    }
+                    onClick={() => {
+                      const password = window.prompt(
+                        `Nueva contraseña para ${user.fullName} (8+ caracteres):`,
+                      );
+                      if (password) {
+                        void act(
+                          () => updateUser(user.id, { password }),
+                          'CLAVE ACTUALIZADA.',
+                        );
+                      }
+                    }}
                   >
                     <KeyRound className="h-3.5 w-3.5" />
                   </button>
@@ -834,18 +855,11 @@ export default function AdminIsland() {
                   {me?.id !== user.id && (
                     <button
                       className={dangerBtn}
-                      onClick={() =>
-                        setDialog({
-                          mode: 'confirm',
-                          eyebrow: 'Eliminar usuario',
-                          title: `¿Eliminar a ${user.fullName}?`,
-                          description: `Se eliminará o desactivará el acceso para el C.I. ${user.ci}.`,
-                          danger: true,
-                          confirmLabel: 'Confirmar eliminación →',
-                          onConfirm: () =>
-                            act(() => deleteUser(user.id), `Usuario ${user.fullName} procesado correctamente.`),
-                        })
-                      }
+                      onClick={() => {
+                        if (window.confirm(`¿Eliminar a ${user.fullName}?`)) {
+                          void act(() => deleteUser(user.id), 'USUARIO ELIMINADO.');
+                        }
+                      }}
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
@@ -858,12 +872,19 @@ export default function AdminIsland() {
       )}
 
       {/* TAB 3: SUCURSALES */}
-      {tab === 'sucursales' && (
-        <section className="animate-fade-in grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          {filteredBranches.map((branch) => (
+      {!isInitialLoading && tab === 'sucursales' && (
+        <section className="admin-module animate-fade-in grid gap-4 p-4 sm:grid-cols-2 md:p-5 xl:grid-cols-3">
+          {filteredBranches.length === 0 ? (
+            <AdminEmptyState
+              title={q ? 'No encontramos sucursales' : 'Aún no hay sucursales'}
+              description={q ? 'Prueba con otro término o limpia la búsqueda.' : 'Crea oficinas para definir la cobertura de tu red.'}
+              actionLabel={q ? 'Limpiar búsqueda' : 'Crear sucursal'}
+              onAction={q ? () => setSearch('') : openNewDrawer}
+            />
+          ) : filteredBranches.map((branch) => (
             <div
               key={branch.id}
-              className="ns-panel card-interactive flex flex-col justify-between p-5"
+              className="admin-card card-interactive flex flex-col justify-between border border-white/10 p-5"
             >
               <div>
                 <div className="flex items-center justify-between">
@@ -914,17 +935,11 @@ export default function AdminIsland() {
                 </button>
                 <button
                   className={dangerBtn}
-                  onClick={() =>
-                    setDialog({
-                      mode: 'confirm',
-                      eyebrow: 'Eliminar sucursal',
-                      title: `¿Eliminar ${branch.name}?`,
-                      description: `Código ${branch.code} (${branch.department}). Si tiene guías asociadas se mantendrá desactivada.`,
-                      danger: true,
-                      confirmLabel: 'Confirmar →',
-                      onConfirm: () => act(() => deleteBranch(branch.id), `Sucursal ${branch.name} procesada.`),
-                    })
-                  }
+                  onClick={() => {
+                    if (window.confirm(`¿Eliminar ${branch.name}?`)) {
+                      void act(() => deleteBranch(branch.id), 'SUCURSAL PROCESADA.');
+                    }
+                  }}
                 >
                   <Trash2 className="h-3.5 w-3.5" />
                 </button>
@@ -935,12 +950,19 @@ export default function AdminIsland() {
       )}
 
       {/* TAB 4: RUTAS Y TARIFAS */}
-      {tab === 'rutas' && (
-        <section className="animate-fade-in grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          {filteredRoutes.map((route) => (
+      {!isInitialLoading && tab === 'rutas' && (
+        <section className="admin-module animate-fade-in grid gap-4 p-4 sm:grid-cols-2 md:p-5 xl:grid-cols-3">
+          {filteredRoutes.length === 0 ? (
+            <AdminEmptyState
+              title={q ? 'No encontramos rutas' : 'Aún no hay rutas'}
+              description={q ? 'Prueba con otro término o limpia la búsqueda.' : 'Conecta dos sucursales y define una tarifa para empezar.'}
+              actionLabel={q ? 'Limpiar búsqueda' : 'Crear ruta'}
+              onAction={q ? () => setSearch('') : openNewDrawer}
+            />
+          ) : filteredRoutes.map((route) => (
             <div
               key={route.id}
-              className="ns-panel card-interactive flex flex-col justify-between p-5"
+              className="admin-card card-interactive flex flex-col justify-between border border-white/10 p-5"
             >
               <div>
                 <div className="flex items-center justify-between">
@@ -1001,17 +1023,11 @@ export default function AdminIsland() {
                 </button>
                 <button
                   className={dangerBtn}
-                  onClick={() =>
-                    setDialog({
-                      mode: 'confirm',
-                      eyebrow: 'Eliminar ruta',
-                      title: `¿Eliminar ruta ${route.originBranch?.code ?? ''} → ${route.destinationBranch?.code ?? ''}?`,
-                      description: 'Las encomiendas anteriores conservarán su histórico.',
-                      danger: true,
-                      confirmLabel: 'Sí, eliminar ruta →',
-                      onConfirm: () => act(() => deleteRoute(route.id), 'Ruta eliminada correctamente.'),
-                    })
-                  }
+                  onClick={() => {
+                    if (window.confirm('¿Eliminar ruta?')) {
+                      void act(() => deleteRoute(route.id), 'RUTA ELIMINADA.');
+                    }
+                  }}
                 >
                   <Trash2 className="h-3.5 w-3.5" />
                 </button>
@@ -1022,10 +1038,17 @@ export default function AdminIsland() {
       )}
 
       {/* TAB 5: CLIENTES */}
-      {tab === 'clientes' && (
-        <section className="ns-panel animate-fade-in p-5">
+      {!isInitialLoading && tab === 'clientes' && (
+        <section className="admin-module animate-fade-in p-4 md:p-5">
           <div className="divide-y divide-white/10 text-sm">
-            {filteredCustomers.map((customer) => (
+            {filteredCustomers.length === 0 ? (
+              <AdminEmptyState
+                title={q ? 'No encontramos clientes' : 'Aún no hay clientes'}
+                description={q ? 'Prueba con otro término o limpia la búsqueda.' : 'Los remitentes y destinatarios registrados aparecerán en este directorio.'}
+                actionLabel={q ? 'Limpiar búsqueda' : 'Agregar cliente'}
+                onAction={q ? () => setSearch('') : openNewDrawer}
+              />
+            ) : filteredCustomers.map((customer) => (
               <div
                 key={customer.id}
                 className="grid items-center gap-3 py-3.5 md:grid-cols-[1.4fr_1fr_1fr_auto]"
@@ -1066,17 +1089,14 @@ export default function AdminIsland() {
                   </button>
                   <button
                     className={dangerBtn}
-                    onClick={() =>
-                      setDialog({
-                        mode: 'confirm',
-                        eyebrow: 'Eliminar cliente',
-                        title: `¿Eliminar a ${customer.fullName}?`,
-                        description: 'Se removerá el cliente si no registra guías históricas en el sistema.',
-                        danger: true,
-                        confirmLabel: 'Confirmar eliminación →',
-                        onConfirm: () => act(() => deleteCustomer(customer.id), 'Cliente eliminado correctamente.'),
-                      })
-                    }
+                    onClick={() => {
+                      if (window.confirm(`¿Eliminar ${customer.fullName}?`)) {
+                        void act(
+                          () => deleteCustomer(customer.id),
+                          'CLIENTE ELIMINADO.',
+                        );
+                      }
+                    }}
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
@@ -1087,7 +1107,7 @@ export default function AdminIsland() {
         </section>
       )}
 
-      {tab === 'reportes' && <ReportsPanel branches={branches} />}
+      {!isInitialLoading && tab === 'reportes' && <div className="admin-module p-4 md:p-5"><ReportsPanel branches={branches} /></div>}
 
       {/* SLIDEBAR DRAWER LATERAL PARA CREAR / EDITAR SIN SATURAR LA PÁGINA */}
       {drawerOpen && (
@@ -1130,7 +1150,6 @@ export default function AdminIsland() {
             {/* FORMULARIO SLIDE-OVER: ENCOMIENDA */}
             {editingShipment && (
               <form
-                noValidate
                 className="mt-6 space-y-4"
                 onSubmit={(e) => {
                   e.preventDefault();
@@ -1301,31 +1320,21 @@ export default function AdminIsland() {
             {/* FORMULARIO SLIDE-OVER: USUARIOS */}
             {!editingShipment && tab === 'usuarios' && (
               <form
-                noValidate
                 className="mt-6 space-y-4"
                 onSubmit={(e) => {
                   e.preventDefault();
-                  const targetCi = (editingUser ? editingUser.ci : userForm.ci).trim();
-                  if (targetCi.length < 6) {
-                    setMessage('El C.I. debe tener al menos 6 caracteres.');
-                    return;
-                  }
                   if (editingUser) {
                     void act(async () => {
                       await updateUser(editingUser.id, {
                         fullName: editingUser.fullName,
-                        ci: targetCi,
+                        ci: editingUser.ci,
                         branchId: editingUser.branchId,
                         role: editingUser.role,
                       });
-                    }, 'Usuario actualizado correctamente.');
+                    }, 'USUARIO ACTUALIZADO.');
                   } else {
-                    if (userForm.password.length < 8) {
-                      setMessage('La contraseña debe tener al menos 8 caracteres.');
-                      return;
-                    }
                     void act(async () => {
-                      await createUser({ ...userForm, ci: targetCi });
+                      await createUser(userForm);
                       setUserForm({
                         branchId: '',
                         fullName: '',
@@ -1425,7 +1434,6 @@ export default function AdminIsland() {
             {/* FORMULARIO SLIDE-OVER: SUCURSALES */}
             {!editingShipment && tab === 'sucursales' && (
               <form
-                noValidate
                 className="mt-6 space-y-4"
                 onSubmit={(e) => {
                   e.preventDefault();
@@ -1555,7 +1563,6 @@ export default function AdminIsland() {
             {/* FORMULARIO SLIDE-OVER: RUTAS */}
             {!editingShipment && tab === 'rutas' && (
               <form
-                noValidate
                 className="mt-6 space-y-4"
                 onSubmit={(e) => {
                   e.preventDefault();
@@ -1732,20 +1739,9 @@ export default function AdminIsland() {
             {/* FORMULARIO SLIDE-OVER: CLIENTES */}
             {!editingShipment && tab === 'clientes' && (
               <form
-                noValidate
                 className="mt-6 space-y-4"
                 onSubmit={(e) => {
                   e.preventDefault();
-                  const activeCi = (editingCustomer ? editingCustomer.ciNit : customerForm.ciNit)?.trim() ?? '';
-                  const activePhone = (editingCustomer ? editingCustomer.phone : customerForm.phone)?.replace(/\D/g, '') ?? '';
-                  if (activeCi && activeCi.length < 6) {
-                    setMessage('El C.I. / NIT del cliente debe tener al menos 6 caracteres.');
-                    return;
-                  }
-                  if (activePhone && activePhone.length < 8) {
-                    setMessage('El número de teléfono del cliente debe tener al menos 8 dígitos.');
-                    return;
-                  }
                   if (editingCustomer) {
                     void act(async () => {
                       await updateCustomer(editingCustomer.id, {
@@ -1893,7 +1889,6 @@ export default function AdminIsland() {
           </aside>
         </>
       )}
-      <ActionDialog config={dialog} onClose={() => setDialog(null)} />
     </div>
   );
 }

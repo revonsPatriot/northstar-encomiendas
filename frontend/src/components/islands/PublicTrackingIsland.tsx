@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import {
   ArrowRight,
   Check,
@@ -14,6 +15,7 @@ import type {
   ShipmentStatus,
 } from '../../../../shared/types/shipment.types';
 import { trackShipment } from '../../services/shipment.service';
+import QueryProvider from '../providers/QueryProvider';
 
 const RECENT_KEY = 'northstar_recent_guides';
 
@@ -44,47 +46,43 @@ function readRecent(): string[] {
   }
 }
 
-export default function PublicTrackingIsland() {
+function PublicTrackingContent() {
   const [guide, setGuide] = useState('');
-  const [shipment, setShipment] = useState<PublicTracking | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [message, setMessage] = useState('');
+  const [requestedGuide, setRequestedGuide] = useState('');
   const [recent, setRecent] = useState<string[]>([]);
   const [copied, setCopied] = useState(false);
+  const trackingQuery = useQuery<PublicTracking, Error>({
+    queryKey: ['public-tracking', requestedGuide],
+    queryFn: () => trackShipment(requestedGuide),
+    enabled: Boolean(requestedGuide),
+    retry: false,
+  });
+  const shipment = trackingQuery.data ?? null;
+  const loading = trackingQuery.isFetching;
+  const message = trackingQuery.error?.message ?? '';
 
   useEffect(() => {
     setRecent(readRecent());
     const fromUrl = new URLSearchParams(window.location.search).get('guia');
     if (fromUrl) {
       setGuide(fromUrl);
-      void track(fromUrl);
+      setRequestedGuide(fromUrl.trim());
     }
   }, []);
 
-  async function track(rawGuide: string) {
+  useEffect(() => {
+    if (!shipment) return;
+    const value = shipment.guideNumber;
+    const next = [value, ...readRecent().filter((g) => g !== value)].slice(0, 5);
+    localStorage.setItem(RECENT_KEY, JSON.stringify(next));
+    setRecent(next);
+  }, [shipment]);
+
+  function track(rawGuide: string) {
     const value = rawGuide.trim();
-    if (!value) {
-      setMessage('Ingresa un número de guía para consultar su estado.');
-      return;
-    }
-    if (!/^[0-9]{1,12}$/.test(value)) {
-      setMessage('El número de guía solo debe contener dígitos (por ejemplo, 004154).');
-      return;
-    }
-    setLoading(true);
-    setMessage('');
-    setShipment(null);
-    try {
-      const result = await trackShipment(value);
-      setShipment(result);
-      const next = [value, ...readRecent().filter((g) => g !== value)].slice(0, 5);
-      localStorage.setItem(RECENT_KEY, JSON.stringify(next));
-      setRecent(next);
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'No encontramos esa guía.');
-    } finally {
-      setLoading(false);
-    }
+    if (!value) return;
+    if (value === requestedGuide) void trackingQuery.refetch();
+    else setRequestedGuide(value);
   }
 
   function clearRecent() {
@@ -95,13 +93,11 @@ export default function PublicTrackingIsland() {
   async function copyLink() {
     if (!shipment) return;
     try {
-      await navigator.clipboard.writeText(
-        `${window.location.origin}/rastreo?guia=${shipment.guideNumber}`,
-      );
+      await navigator.clipboard.writeText(`${window.location.origin}/?guia=${shipment.guideNumber}`);
       setCopied(true);
       window.setTimeout(() => setCopied(false), 1800);
     } catch {
-      setMessage('No se pudo copiar el enlace. Puedes consultar esta guía desde la página de rastreo.');
+      /* el navegador puede bloquear el portapapeles */
     }
   }
 
@@ -120,7 +116,6 @@ export default function PublicTrackingIsland() {
       </div>
 
       <form
-        noValidate
         onSubmit={(event) => {
           event.preventDefault();
           void track(guide);
@@ -130,7 +125,9 @@ export default function PublicTrackingIsland() {
         <input
           value={guide}
           onChange={(event) => setGuide(event.target.value)}
+          required
           inputMode="numeric"
+          pattern="[0-9]{1,12}"
           aria-label="Número de guía"
           placeholder="Número de guía"
           className="ns-input flex-1 py-3.5 text-lg font-bold tracking-wider"
@@ -204,7 +201,7 @@ export default function PublicTrackingIsland() {
                   <div key={step} className="space-y-1.5">
                     <div className="h-1.5 w-full overflow-hidden bg-white/10">
                       <div
-                        className={`bar-grow-x h-full ${active ? 'bg-gradient-to-r from-[#0077ff] to-[#cbd5e1]' : ''}`}
+                        className={`bar-grow-x h-full ${active ? 'bg-[#0077ff]' : ''}`}
                         style={{ animationDelay: `${idx * 140}ms`, width: active ? '100%' : '0%' }}
                       />
                     </div>
@@ -228,7 +225,7 @@ export default function PublicTrackingIsland() {
               </div>
             </div>
             <div className="flex items-center gap-2.5">
-              <UserCheck className="h-4 w-4 shrink-0 text-[#94a3b8]" />
+              <UserCheck className="h-4 w-4 shrink-0 text-[#8b5cf6]" />
               <div>
                 <span className="block text-[10px] uppercase text-slate-500">Recibe</span>
                 <strong className="uppercase">{shipment.consigneeName}</strong>
@@ -254,5 +251,13 @@ export default function PublicTrackingIsland() {
         </div>
       )}
     </div>
+  );
+}
+
+export default function PublicTrackingIsland() {
+  return (
+    <QueryProvider>
+      <PublicTrackingContent />
+    </QueryProvider>
   );
 }

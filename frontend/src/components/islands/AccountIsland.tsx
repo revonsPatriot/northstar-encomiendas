@@ -22,14 +22,9 @@ import {
   changePassword,
   getAccountActivity,
   getAccountProfile,
-  updateMyAvatar,
 } from '../../services/account.service';
-import { readAvatarFile } from '../../lib/avatar-helper';
-import { clearSession, getSessionUser, saveSession } from '../../services/api-client';
-import type { AuthUser } from '../../../../shared/types/shipment.types';
+import { clearSession } from '../../services/api-client';
 import AnimatedNumber from '../ui/AnimatedNumber';
-import AvatarBadge from '../ui/AvatarBadge';
-import { Spinner } from '../ui/Spinner';
 
 const roleLabels: Record<AccountProfile['role'], string> = {
   ADMIN_CENTRAL: 'Administrador Central',
@@ -57,7 +52,10 @@ const rolePermissions: Record<AccountProfile['role'], string[]> = {
     'Confirmación de entrega con verificación de C.I. y cobro en destino',
     'Registro de arqueo diario de caja',
   ],
-  CLIENTE: ['Seguimiento privado de tus envíos y datos de tu cuenta'],
+  CLIENTE: [
+    'Consulta privada de envíos asociados a su C.I.',
+    'Seguimiento en tiempo real de sus guías',
+  ],
 };
 
 const statusLabels: Record<ShipmentStatus, string> = {
@@ -82,59 +80,10 @@ export default function AccountIsland() {
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [savingPassword, setSavingPassword] = useState(false);
-  const [savingAvatar, setSavingAvatar] = useState(false);
   const [passwordMessage, setPasswordMessage] = useState<{
     type: 'ok' | 'err';
     text: string;
   } | null>(null);
-
-  async function handleAvatarChange(file: File | undefined) {
-    if (!file) return;
-    setSavingAvatar(true);
-    setError('');
-    try {
-      const dataUrl = await readAvatarFile(file);
-      await updateMyAvatar(dataUrl);
-      setProfile((prev) => (prev ? { ...prev, avatarUrl: dataUrl } : prev));
-      const token = localStorage.getItem('northstar_access_token');
-      const current = getSessionUser<AuthUser>();
-      if (token && current) {
-        saveSession(token, { ...current, avatarUrl: dataUrl });
-      }
-      window.dispatchEvent(new CustomEvent('ns:avatar', { detail: { avatarUrl: dataUrl } }));
-    } catch (requestError) {
-      setError(
-        requestError instanceof Error
-          ? requestError.message
-          : 'No pudimos actualizar tu foto de perfil.',
-      );
-    } finally {
-      setSavingAvatar(false);
-    }
-  }
-
-  async function handleAvatarClear() {
-    setSavingAvatar(true);
-    setError('');
-    try {
-      await updateMyAvatar(null);
-      setProfile((prev) => (prev ? { ...prev, avatarUrl: null } : prev));
-      const token = localStorage.getItem('northstar_access_token');
-      const current = getSessionUser<AuthUser>();
-      if (token && current) {
-        saveSession(token, { ...current, avatarUrl: null });
-      }
-      window.dispatchEvent(new CustomEvent('ns:avatar', { detail: { avatarUrl: null } }));
-    } catch (requestError) {
-      setError(
-        requestError instanceof Error
-          ? requestError.message
-          : 'No pudimos quitar tu foto de perfil.',
-      );
-    } finally {
-      setSavingAvatar(false);
-    }
-  }
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -168,20 +117,6 @@ export default function AccountIsland() {
   async function handlePasswordSubmit(event: { preventDefault(): void }) {
     event.preventDefault();
     setPasswordMessage(null);
-    if (!currentPassword) {
-      setPasswordMessage({
-        type: 'err',
-        text: 'Ingresa tu contraseña actual para continuar.',
-      });
-      return;
-    }
-    if (newPassword.length < 8) {
-      setPasswordMessage({
-        type: 'err',
-        text: 'La nueva contraseña debe tener al menos 8 caracteres.',
-      });
-      return;
-    }
     if (newPassword !== confirmPassword) {
       setPasswordMessage({
         type: 'err',
@@ -232,7 +167,7 @@ export default function AccountIsland() {
   return (
     <div className="animate-fade-up space-y-6">
       {isWelcome && (
-        <div className="animate-fade-in flex flex-wrap items-center justify-between gap-4 border border-[#94a3b8]/50 bg-gradient-to-r from-[#0077ff]/15 via-transparent to-[#94a3b8]/15 p-5">
+        <div className="animate-fade-in flex flex-wrap items-center justify-between gap-4 border border-white/15 bg-[#0b101e] p-5">
           <div className="flex items-center gap-3">
             <span className="hex-badge hex-badge-violet">
               <Sparkles className="h-5 w-5" />
@@ -261,37 +196,8 @@ export default function AccountIsland() {
       <section className="grid gap-6 xl:grid-cols-12">
         <div className="border border-white/15 bg-[#0b101e] p-6 xl:col-span-7">
           <div className="flex flex-wrap items-start justify-between gap-4">
-            <div className="flex flex-wrap items-center gap-4">
-              <div className="flex flex-col items-center gap-2">
-                <AvatarBadge
-                  name={profile?.fullName ?? initials}
-                  avatarUrl={profile?.avatarUrl}
-                  size="lg"
-                />
-                <div className="flex items-center gap-1.5">
-                  <label className="ns-btn-outline cursor-pointer px-2.5 py-1 text-[10px]">
-                    {savingAvatar && <Spinner size="sm" />}
-                    <span>{profile?.avatarUrl ? 'Cambiar' : 'Subir foto'}</span>
-                    <input
-                      type="file"
-                      accept="image/*"
-                      disabled={savingAvatar}
-                      onChange={(event) => void handleAvatarChange(event.target.files?.[0])}
-                      className="sr-only"
-                    />
-                  </label>
-                  {profile?.avatarUrl && (
-                    <button
-                      type="button"
-                      disabled={savingAvatar}
-                      onClick={() => void handleAvatarClear()}
-                      className="text-[10px] font-bold uppercase text-red-400 hover:underline disabled:opacity-40"
-                    >
-                      Quitar
-                    </button>
-                  )}
-                </div>
-              </div>
+            <div className="flex items-center gap-4">
+              <div className="brand-emblem h-14 w-14 text-xl">{initials}</div>
               <div>
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="chip-violet px-2.5 py-0.5 text-[11px] font-extrabold uppercase tracking-wider">
@@ -310,10 +216,8 @@ export default function AccountIsland() {
                     C.I. {profile?.ci ?? '—'}
                   </span>
                   <span className="inline-flex items-center gap-1.5">
-                    <Building2 className="h-3.5 w-3.5 text-[#94a3b8]" />
-                    {profile?.branch
-                      ? `${profile.branch.code} · ${profile.branch.name}`
-                      : 'Cuenta de cliente'}
+                    <Building2 className="h-3.5 w-3.5 text-[#8b5cf6]" />
+                    {profile?.branch ? `${profile.branch.code} · ${profile.branch.name}` : '—'}
                   </span>
                 </p>
               </div>
@@ -520,7 +424,7 @@ export default function AccountIsland() {
             </div>
           </div>
 
-          <form noValidate onSubmit={handlePasswordSubmit} className="mt-5 space-y-4">
+          <form onSubmit={handlePasswordSubmit} className="mt-5 space-y-4">
             <label className="block text-xs font-extrabold uppercase tracking-wider text-slate-400">
               Contraseña actual
               <input
